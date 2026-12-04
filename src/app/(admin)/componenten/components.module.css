@@ -1,0 +1,19 @@
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-surface); padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.titleRow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.name { margin: 0; font-size: var(--text-lg); font-weight: 500; }
+.desc { margin: var(--space-1) 0 0; color: var(--text-secondary); font-size: var(--text-sm); }
+.side { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.totalWrap { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.total { font-size: var(--text-lg); font-weight: 500; }
+.totalLabel { color: var(--text-secondary); font-size: var(--text-xs); }
+.tableWrap { overflow-x: auto; overscroll-behavior-x: contain; border-top: 1px solid var(--border-subtle); }
+.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--text-sm); min-width: 420px; }
+.table th { text-align: left; font-weight: 400; color: var(--text-secondary); padding: var(--space-3) var(--space-3) var(--space-2) 0; }
+.table td { padding: var(--space-2) var(--space-3) var(--space-2) 0; border-top: 1px solid var(--border-subtle); }
+.table th:last-child, .table td:last-child { padding-right: 0; }
+.right { text-align: right !important; }
+.sku { color: var(--text-secondary); }
+
+.atomRow { display: grid; grid-template-columns: minmax(0, 1fr) 84px 104px 40px; gap: var(--space-3); align-items: end; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); }
+.atomRow > :first-child { grid-column: 1 / -1; }

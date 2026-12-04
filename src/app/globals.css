@@ -76,3 +76,16 @@ body {
     padding: 0 !important;
   }
 }
+
+/* Scaled paper (FitToWidth) is printed at full size. */
+@media print {
+  .fit-inner {
+    zoom: 1 !important;
+    width: auto !important;
+  }
+}
+
+/* Page background for pages that show paper (preview and client page). */
+.paper-bg {
+  background: var(--surface-muted);
+}

@@ -1,58 +1,62 @@
 import { Suspense } from "react";
+import { ClipboardList, Boxes, Inbox, Kanban, LogOut } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/arc/button/button";
 import { signOut } from "@/app/login/actions";
 import { NavLink } from "./nav-link";
+import { UnreadCount } from "./unread-count";
+import styles from "./shell.module.css";
 
+const icon = { size: 18, strokeWidth: 1.75, "aria-hidden": true } as const;
 const nav = [
-  { href: "/pipeline", label: "Pipeline" },
-  { href: "/aanvragen", label: "Aanvragen" },
-  { href: "/componenten", label: "Componenten" },
-  { href: "/inbox", label: "Inbox" },
+  { href: "/pipeline", label: "Pipeline", icon: <Kanban {...icon} /> },
+  { href: "/aanvragen", label: "Aanvragen", icon: <ClipboardList {...icon} /> },
+  { href: "/componenten", label: "Componenten", icon: <Boxes {...icon} /> },
+  { href: "/inbox", label: "Inbox", icon: <Inbox {...icon} /> },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="admin-shell" style={{ display: "grid", gridTemplateColumns: "240px 1fr", minHeight: "100vh" }}>
-      <aside
-        className="admin-aside"
-        style={{
-          borderRight: "1px solid var(--border)",
-          background: "var(--surface)",
-          padding: 20,
-          display: "flex",
-          flexDirection: "column",
-          gap: 24,
-        }}
-      >
-        <Logo size={34} />
-        <nav style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
+    <div className={`admin-shell ${styles.shell}`}>
+      <aside className={`admin-aside ${styles.aside}`}>
+        <div className={styles.logo}>
+          <Logo size={34} />
+        </div>
+        <nav className={styles.nav} aria-label="Hoofdmenu">
           <Suspense
             fallback={nav.map((n) => (
-              <span key={n.href} style={{ padding: "8px 12px" }}>{n.label}</span>
+              <span key={n.href} className={styles.link}>
+                {n.icon}
+                <span className={styles.linkLabel}>{n.label}</span>
+              </span>
             ))}
           >
             {nav.map((n) => (
-              <NavLink key={n.href} href={n.href}>
+              <NavLink
+                key={n.href}
+                href={n.href}
+                icon={n.icon}
+                badge={n.href === "/inbox" ? <Suspense fallback={null}><UnreadCount /></Suspense> : undefined}
+              >
                 {n.label}
               </NavLink>
             ))}
           </Suspense>
         </nav>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div className={styles.tools}>
           <ThemeToggle />
-          <form action={signOut} style={{ flex: 1 }}>
-            <Button type="submit" variant="secondary" style={{ width: "100%" }}>
-              Uitloggen
+          <form action={signOut}>
+            <Button type="submit" variant="secondary">
+              <LogOut size={16} strokeWidth={1.75} aria-hidden="true" /> Uitloggen
             </Button>
           </form>
         </div>
       </aside>
-      <main style={{ padding: 32, minWidth: 0 }}>
-        <Suspense fallback={<p style={{ color: "var(--text-secondary)" }}>Laden...</p>}>
-          {children}
-        </Suspense>
+      <main className={styles.main}>
+        <div className={styles.content}>
+          <Suspense fallback={<p style={{ color: "var(--text-secondary)" }}>Laden...</p>}>{children}</Suspense>
+        </div>
       </main>
     </div>
   );

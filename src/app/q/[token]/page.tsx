@@ -4,15 +4,21 @@ import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadQuoteDocument } from "@/lib/quote-data";
 import { QuoteDocument } from "@/components/document/quote-document";
+import { FitToWidth } from "@/components/ui/fit-to-width";
+import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { eur, quoteTotals } from "@/lib/money";
+import { PAGE } from "@/lib/document";
 import { ClientActions } from "./client-actions";
+import styles from "./client.module.css";
 
 export const metadata: Metadata = { title: "Uw offerte", robots: { index: false, follow: false } };
 
+const dateFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "long", year: "numeric" });
+
 export default function ClientQuotePage({ params }: PageProps<"/q/[token]">) {
   return (
-    <Suspense fallback={<p style={{ padding: 32, color: "var(--text-secondary)" }}>Laden...</p>}>
+    <Suspense fallback={<p style={{ padding: "var(--space-8)", color: "var(--text-secondary)" }}>Laden...</p>}>
       <Content params={params} />
     </Suspense>
   );
@@ -28,48 +34,40 @@ async function Content({ params }: { params: PageProps<"/q/[token]">["params"] }
   const totals = quoteTotals(doc.lines, doc.vatRate);
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--surface-sunken, rgba(127,127,127,.1))" }}>
-      <div style={{ position: "absolute", top: 16, right: 16 }}>
+    <div className={styles.page}>
+      <div className={`${styles.bar} no-print`}>
+        <Logo size={30} />
         <ThemeToggle />
       </div>
-      <div className="client-grid" style={{ padding: 24, maxWidth: 1240, margin: "0 auto" }}>
-        <div style={{ overflowX: "auto", minWidth: 0 }}>
-          <QuoteDocument data={doc} />
+      <div className={styles.wrap}>
+        <div className={styles.intro}>
+          <h1 className={styles.title}>Uw offerte van {doc.company.name}</h1>
+          <p className={styles.lead}>
+            Bekijk de offerte {doc.number} hieronder. Daarna kunt u ze goedkeuren, een vraag stellen of weigeren.
+          </p>
         </div>
 
-        <aside
-          className="client-aside"
-          style={{
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            borderRadius: 16,
-            padding: 24,
-            display: "flex",
-            flexDirection: "column",
-            gap: 14,
-            fontVariantNumeric: "tabular-nums",
-          }}
-        >
-          <div>
-            <div style={{ color: "var(--text-secondary)", fontSize: 14 }}>Offerte {doc.number}</div>
-            <h1 style={{ fontSize: 20, fontWeight: 500, marginTop: 2 }}>{doc.company.name}</h1>
+        <div className={styles.grid}>
+          <div className={styles.doc}>
+            <FitToWidth width={Math.round((PAGE.width * 96) / 25.4)}>
+              <QuoteDocument data={doc} />
+            </FitToWidth>
           </div>
-          <Row label="Prijs excl. btw" value={eur.format(totals.excl)} />
-          <Row label={`BTW ${doc.vatRate}%`} value={eur.format(totals.vat)} />
-          <hr style={{ border: 0, borderTop: "1px solid var(--border)", width: "100%" }} />
-          <Row label="Prijs incl. btw" value={eur.format(totals.incl)} strong />
-          <ClientActions token={token} status={quote.status} />
-        </aside>
-      </div>
-    </div>
-  );
-}
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontWeight: strong ? 500 : 400, fontSize: strong ? 20 : 15 }}>
-      <span style={{ color: strong ? "var(--foreground)" : "var(--text-secondary)" }}>{label}</span>
-      <span>{value}</span>
+          <aside className={styles.aside} aria-label="Prijs en keuzes">
+            <div className={styles.price}>
+              <span className={styles.priceLabel}>Totaalprijs incl. btw</span>
+              <span className={styles.priceValue}>{eur.format(totals.incl)}</span>
+            </div>
+            <div className={styles.rows}>
+              <div className={styles.row}><span>Prijs excl. btw</span><span className={styles.rowValue}>{eur.format(totals.excl)}</span></div>
+              <div className={styles.row}><span>BTW {doc.vatRate}%</span><span className={styles.rowValue}>{eur.format(totals.vat)}</span></div>
+            </div>
+            {doc.validUntil && <p className={styles.valid}>Geldig tot {dateFmt.format(new Date(doc.validUntil))}.</p>}
+            <ClientActions token={token} status={quote.status} />
+          </aside>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,11 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChevronRight, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { Badge } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";
-import { quoteStatusLabel, statusLabel, statusTone } from "@/lib/pipeline";
+import { PageHeader } from "@/components/ui/page-header";
+import { Section } from "@/components/ui/section";
+import { QuoteStatusBadge, RequestStatusBadge } from "@/components/ui/status-badge";
+import ui from "@/components/ui/ui.module.css";
 import { quoteNumber } from "@/lib/money";
 import { createQuote } from "../actions";
+import styles from "./detail.module.css";
 
 type Req = {
   id: string; title: string; notes: string | null; status: string;
@@ -24,42 +28,60 @@ export default async function RequestPage({ params }: PageProps<"/aanvragen/[id]
   if (!req) notFound();
 
   const c = req.clients;
+  const quotes = [...req.quotes].sort((a, b) => b.number - a.number);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24, maxWidth: 860 }}>
-      <Link href="/aanvragen" style={{ color: "var(--text-secondary)" }}>← Aanvragen</Link>
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
-        <h1 style={{ fontSize: 26, fontWeight: 500 }}>{req.title}</h1>
-        <Badge tone={statusTone(req.status)}>{statusLabel(req.status)}</Badge>
-      </header>
+    <div className={ui.page}>
+      <PageHeader
+        back={{ href: "/aanvragen", label: "Aanvragen" }}
+        title={req.title}
+        badge={<RequestStatusBadge status={req.status} />}
+        description={c ? `Aanvraag van ${c.name}` : undefined}
+      />
 
-      <section style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: 20, display: "grid", gap: 4 }}>
-        <strong style={{ fontWeight: 500 }}>{c?.name}</strong>
-        <span>{c?.email}</span>
-        {c?.phone && <span>{c.phone}</span>}
-        {c?.address && <span>{c.address}</span>}
-        {c?.vat_number && <span>BTW {c.vat_number}</span>}
-        {req.notes && <p style={{ color: "var(--text-secondary)", marginTop: 8 }}>{req.notes}</p>}
-      </section>
+      <div className={styles.layout}>
+        <Section
+          title="Offertes"
+          hint={quotes.length === 0 ? "Maak een eerste offerte om verder te gaan." : undefined}
+          action={
+            <form action={createQuote.bind(null, req.id)}>
+              <Button type="submit">
+                <Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Offerte maken
+              </Button>
+            </form>
+          }
+        >
+          {quotes.length === 0 ? (
+            <div className={ui.group}>
+              <p className={ui.emptyText}>Nog geen offertes voor deze aanvraag.</p>
+            </div>
+          ) : (
+            <div className={ui.group}>
+              {quotes.map((q) => (
+                <Link key={q.id} href={`/offertes/${q.id}`} className={ui.rowLink}>
+                  <span className={ui.rowTitle}>{quoteNumber(q.number, q.created_at)}</span>
+                  <div className={ui.rowEnd}>
+                    <QuoteStatusBadge status={q.status} />
+                    <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </Section>
 
-      <section style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <h2 style={{ fontSize: 18, fontWeight: 500 }}>Offertes</h2>
-          <form action={createQuote.bind(null, req.id)}>
-            <Button type="submit">Offerte maken</Button>
-          </form>
-        </div>
-        {req.quotes.length === 0 && <p style={{ color: "var(--text-secondary)" }}>Nog geen offertes voor deze aanvraag.</p>}
-        {req.quotes.map((q) => (
-          <Link
-            key={q.id}
-            href={`/offertes/${q.id}`}
-            style={{ display: "flex", justifyContent: "space-between", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "14px 20px" }}
-          >
-            <span style={{ fontWeight: 500 }}>{quoteNumber(q.number, q.created_at)}</span>
-            <Badge size="sm">{quoteStatusLabel(q.status)}</Badge>
-          </Link>
-        ))}
-      </section>
+        <Section title="Klant">
+          <div className={ui.card}>
+            <p className={styles.name}>{c?.name}</p>
+            <dl className={styles.info}>
+              <div><dt>E-mail</dt><dd>{c?.email}</dd></div>
+              {c?.phone && <div><dt>Telefoon</dt><dd>{c.phone}</dd></div>}
+              {c?.address && <div><dt>Adres</dt><dd>{c.address}</dd></div>}
+              {c?.vat_number && <div><dt>BTW-nummer</dt><dd>{c.vat_number}</dd></div>}
+            </dl>
+            {req.notes && <p className={styles.notes}>{req.notes}</p>}
+          </div>
+        </Section>
+      </div>
     </div>
   );
 }

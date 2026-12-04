@@ -24,7 +24,9 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Badge } from "@/components/arc/badge/badge";
-import { PIPELINE, quoteStatusLabel } from "@/lib/pipeline";
+import styles from "./board.module.css";
+import { PIPELINE, statusTone } from "@/lib/pipeline";
+import { QuoteStatusBadge } from "@/components/ui/status-badge";
 import { moveRequest } from "./actions";
 
 export type BoardCard = {
@@ -122,8 +124,8 @@ export function Board({ cards }: { cards: BoardCard[] }) {
   const active = activeId ? byId.current[activeId] : null;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {error && <p role="alert" style={{ color: "var(--danger)" }}>{error}</p>}
+    <div className={styles.wrap}>
+      {error && <p role="alert" className={styles.error}>{error}</p>}
       <DndContext
         id="pipeline"
         sensors={sensors}
@@ -133,7 +135,7 @@ export function Board({ cards }: { cards: BoardCard[] }) {
         onDragEnd={onDragEnd}
         onDragCancel={() => { setActiveId(null); setCols(snapshot.current); }}
       >
-        <div style={{ display: "flex", gap: 14, overflowX: "auto", paddingBottom: 16, alignItems: "flex-start" }}>
+        <div className={styles.scroller} role="region" aria-label="Pipeline" tabIndex={0}>
           {PIPELINE.map((p) => (
             <Column key={p.status} status={p.status} label={p.label} ids={cols[p.status]} byId={byId.current} />
           ))}
@@ -144,32 +146,23 @@ export function Board({ cards }: { cards: BoardCard[] }) {
   );
 }
 
+const dotClass: Record<string, string> = { success: styles.dotSuccess, danger: styles.dotDanger, info: styles.dotInfo, warning: styles.dotWarning, neutral: "" };
+
 function Column({ status, label, ids, byId }: { status: string; label: string; ids: string[]; byId: Record<string, BoardCard> }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
-    <section
-      aria-label={label}
-      style={{
-        width: 280,
-        flex: "none",
-        background: "var(--surface)",
-        border: `1px solid ${isOver ? "var(--accent)" : "var(--border)"}`,
-        borderRadius: 14,
-        padding: 12,
-        display: "flex",
-        flexDirection: "column",
-        gap: 10,
-      }}
-    >
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "2px 4px" }}>
-        <h2 style={{ fontSize: 14, fontWeight: 500 }}>{label}</h2>
+    <section aria-label={label} className={`${styles.column} ${isOver ? styles.columnOver : ""}`}>
+      <header className={styles.columnHead}>
+        <span className={`${styles.dot} ${dotClass[statusTone(status)]}`} aria-hidden="true" />
+        <h2 className={styles.columnTitle}>{label}</h2>
         <Badge size="sm">{ids.length}</Badge>
       </header>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <div ref={setNodeRef} style={{ display: "flex", flexDirection: "column", gap: 8, minHeight: 56 }}>
+        <div ref={setNodeRef} className={styles.list}>
           {ids.map((id) => (
             <SortableCard key={id} card={byId[id]} />
           ))}
+          {ids.length === 0 && <p className={styles.empty}>Sleep een aanvraag hierheen</p>}
         </div>
       </SortableContext>
     </section>
@@ -193,32 +186,22 @@ function SortableCard({ card }: { card: BoardCard }) {
 
 function CardView({ card, overlay }: { card: BoardCard; overlay?: boolean }) {
   return (
-    <div
-      style={{
-        background: "var(--background)",
-        border: "1px solid var(--border)",
-        borderRadius: 10,
-        padding: "10px 12px",
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
-        cursor: overlay ? "grabbing" : "grab",
-        boxShadow: overlay ? "0 10px 30px rgba(0,0,0,.25)" : "none",
-        fontSize: 14,
-      }}
-    >
-      <Link href={`/aanvragen/${card.id}`} draggable={false} style={{ fontWeight: 500 }}>
+    <div className={`${styles.card} ${overlay ? styles.cardOverlay : ""}`}>
+      <Link href={`/aanvragen/${card.id}`} draggable={false} className={styles.cardTitle}>
         {card.title}
       </Link>
-      <span style={{ color: "var(--text-secondary)" }}>{card.client}</span>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, fontVariantNumeric: "tabular-nums" }}>
+      <span className={styles.client}>{card.client}</span>
+      <div className={styles.quoteRow}>
         {card.quote ? (
           <>
-            <span style={{ color: "var(--text-secondary)", fontSize: 13 }}>{card.quote.number} · {card.quote.total}</span>
-            <Badge size="sm">{quoteStatusLabel(card.quote.status)}</Badge>
+            <span className={styles.quoteInfo}>
+              <span className={styles.total}>{card.quote.total}</span>
+              <span className={styles.quoteNr}>{card.quote.number}</span>
+            </span>
+            <QuoteStatusBadge size="sm" status={card.quote.status} />
           </>
         ) : (
-          <span style={{ color: "var(--text-secondary)", fontSize: 13 }}>Nog geen offerte</span>
+          <span className={styles.noQuote}>Nog geen offerte</span>
         )}
       </div>
       <Age createdAt={card.createdAt} />
@@ -237,7 +220,7 @@ function Age({ createdAt }: { createdAt: string }) {
     () => null,
   );
   return (
-    <span style={{ color: "var(--text-secondary)", fontSize: 12, minHeight: 16 }}>
+    <span className={styles.age}>
       {days === null ? " " : days <= 0 ? "Vandaag" : `${days} d geleden`}
     </span>
   );

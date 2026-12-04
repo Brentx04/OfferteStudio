@@ -12,7 +12,7 @@ export function Logo({ size = 40, ink = "var(--foreground)", accent = "#ef4444" 
           display: "flex",
           flexDirection: "column",
           lineHeight: 1.05,
-          fontWeight: 600,
+          fontWeight: 500,
           fontSize: size * 0.42,
           color: ink,
         }}

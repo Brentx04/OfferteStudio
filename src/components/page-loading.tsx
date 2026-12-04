@@ -1,11 +1,15 @@
+import styles from "@/components/ui/ui.module.css";
+
 // Fallback shown while a page streams in. Must be deterministic (no clock, no random).
 export default function PageLoading() {
   return (
-    <div aria-busy="true" aria-live="polite" style={{ display: "flex", flexDirection: "column", gap: 16, maxWidth: 960 }}>
-      <div style={{ height: 32, width: 220, borderRadius: 8, background: "var(--surface)", border: "1px solid var(--border)" }} />
-      <div style={{ height: 14, width: 360, borderRadius: 6, background: "var(--surface)" }} />
-      <div style={{ height: 140, borderRadius: 14, background: "var(--surface)", border: "1px solid var(--border)" }} />
-      <span style={{ color: "var(--text-secondary)" }}>Laden...</span>
+    <div className={styles.page} aria-busy="true" aria-live="polite">
+      <div className={styles.skel} style={{ height: 36, width: 240 }} />
+      <div className={styles.skel} style={{ height: 16, width: 380, maxWidth: "100%" }} />
+      <div className={styles.skel} style={{ height: 72 }} />
+      <div className={styles.skel} style={{ height: 72 }} />
+      <div className={styles.skel} style={{ height: 72 }} />
+      <span className={styles.muted}>Laden...</span>
     </div>
   );
 }

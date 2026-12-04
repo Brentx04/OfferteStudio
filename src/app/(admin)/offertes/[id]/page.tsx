@@ -1,11 +1,13 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { Badge } from "@/components/arc/badge/badge";
+import { PageHeader } from "@/components/ui/page-header";
+import { Section } from "@/components/ui/section";
+import { QuoteStatusBadge } from "@/components/ui/status-badge";
+import ui from "@/components/ui/ui.module.css";
 import { eur, lineTotal, quoteNumber, quoteTotals } from "@/lib/money";
-import { quoteStatusLabel } from "@/lib/pipeline";
 import { appUrl } from "@/lib/email";
 import { AddComponent, PreviewButton, SendQuote, QuantityInput, RemoveLine, SettingsForm } from "./builder-parts";
+import styles from "./builder.module.css";
 
 type Atom = { name: string; sku: string | null; unit_price: number; quantity: number };
 type Quote = {
@@ -32,73 +34,88 @@ export default async function QuotePage({ params }: PageProps<"/offertes/[id]">)
   const lines = [...quote.quote_lines].sort((a, b) => a.position - b.position);
   const totals = quoteTotals(lines, quote.vat_rate);
   const editable = quote.status === "draft";
-  const card = { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: 20 } as const;
+  const client = quote.requests?.clients;
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 300px", gap: 24, maxWidth: 1100, alignItems: "start" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}>
-        <Link href={`/aanvragen/${quote.requests?.id}`} style={{ color: "var(--text-secondary)" }}>← {quote.requests?.title}</Link>
-        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16 }}>
-          <div>
-            <h1 style={{ fontSize: 26, fontWeight: 500 }}>{quoteNumber(quote.number, quote.created_at)}</h1>
-            <p style={{ color: "var(--text-secondary)", marginTop: 4 }}>{quote.requests?.clients?.name}</p>
-          </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <Badge tone={quote.status === "approved" ? "success" : quote.status === "rejected" ? "danger" : quote.status === "sent" ? "info" : "neutral"}>{quoteStatusLabel(quote.status)}</Badge>
-            <PreviewButton href={`/offertes/${quote.id}/voorbeeld`} />
-          </div>
-        </header>
+    <div className={ui.page}>
+      <PageHeader
+        back={{ href: `/aanvragen/${quote.requests?.id}`, label: quote.requests?.title ?? "Aanvraag" }}
+        title={`Offerte ${quoteNumber(quote.number, quote.created_at)}`}
+        badge={<QuoteStatusBadge status={quote.status} />}
+        description={
+          editable
+            ? `Voor ${client?.name ?? "de klant"}. Volg de vier stappen: componenten toevoegen, teksten nakijken, voorbeeld bekijken en versturen.`
+            : `Voor ${client?.name ?? "de klant"}. Deze offerte is verstuurd en kan niet meer aangepast worden.`
+        }
+      />
 
-        <section style={{ ...card, display: "flex", flexDirection: "column", gap: 16 }}>
-          {lines.length === 0 && <p style={{ color: "var(--text-secondary)" }}>Nog geen regels. Voeg hieronder een component toe.</p>}
-          {lines.map((l) => (
-            <div key={l.id} style={{ display: "flex", flexDirection: "column", gap: 6, paddingBottom: 14, borderBottom: "1px solid var(--border)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "end", gap: 12 }}>
-                <strong style={{ fontWeight: 500 }}>{l.name}</strong>
-                <div style={{ display: "flex", alignItems: "end", gap: 12, fontVariantNumeric: "tabular-nums" }}>
-                  {editable ? <QuantityInput quoteId={quote.id} lineId={l.id} quantity={Number(l.quantity)} /> : <span>{Number(l.quantity)} ×</span>}
-                  <span style={{ color: "var(--text-secondary)", paddingBottom: 10 }}>{eur.format(Number(l.unit_price))}</span>
-                  <strong style={{ fontWeight: 500, minWidth: 90, textAlign: "right", paddingBottom: 10 }}>{eur.format(lineTotal(l))}</strong>
+      <div className={styles.layout}>
+        <div className={styles.main}>
+          <Section
+            id="componenten"
+            step={editable ? 1 : undefined}
+            title="Componenten"
+            hint={editable ? "Kies de componenten voor deze offerte en stel het aantal in." : undefined}
+          >
+            <div className={styles.lines}>
+              {lines.length === 0 && <p className={styles.noLines}>Nog geen componenten. Kies hieronder een component om te starten.</p>}
+              {lines.map((l) => (
+                <div key={l.id} className={`${styles.line} ${editable ? "" : styles.lineNoEdit}`}>
+                  <div className={styles.lineName}>
+                    <div className={styles.lineTitle}>{l.name}</div>
+                    {l.atoms_snapshot.length > 0 && (
+                      <ul className={styles.atoms}>
+                        {l.atoms_snapshot.map((a, i) => (
+                          <li key={i}>{a.name}{Number(a.quantity) !== 1 ? ` (${Number(a.quantity)}×)` : ""}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  {editable ? <QuantityInput quoteId={quote.id} lineId={l.id} quantity={Number(l.quantity)} /> : <span className={styles.cell}>{Number(l.quantity)} ×</span>}
+                  <span className={`${styles.cell} ${styles.price}`}>{eur.format(Number(l.unit_price))}</span>
+                  <span className={`${styles.cell} ${styles.lineTotal}`}>{eur.format(lineTotal(l))}</span>
                   {editable && <RemoveLine quoteId={quote.id} lineId={l.id} name={l.name} />}
                 </div>
-              </div>
-              <ul style={{ color: "var(--text-secondary)", paddingLeft: 18, listStyle: "disc", fontSize: 14 }}>
-                {l.atoms_snapshot.map((a, i) => (
-                  <li key={i}>{a.name}{Number(a.quantity) !== 1 ? ` (${Number(a.quantity)}×)` : ""}</li>
-                ))}
-              </ul>
+              ))}
+              {editable && <AddComponent quoteId={quote.id} options={(comps ?? []).map((c) => ({ value: c.id, label: c.name }))} />}
             </div>
-          ))}
+          </Section>
+
           {editable && (
-            <AddComponent quoteId={quote.id} options={(comps ?? []).map((c) => ({ value: c.id, label: c.name }))} />
+            <Section id="instellingen" step={2} title="Teksten en instellingen" hint="Dit staat op de offerte die de klant ziet.">
+              <div className={ui.card}>
+                <SettingsForm quoteId={quote.id} vatRate={Number(quote.vat_rate)} validUntil={quote.valid_until} intro={quote.intro_text} terms={quote.terms_text} title={quote.document?.title ?? null} footer={quote.document?.footer ?? null} />
+              </div>
+            </Section>
           )}
-        </section>
+        </div>
 
-        {editable && (
-          <section style={card}>
-            <h2 style={{ fontSize: 18, fontWeight: 500, marginBottom: 14 }}>Instellingen</h2>
-            <SettingsForm quoteId={quote.id} vatRate={Number(quote.vat_rate)} validUntil={quote.valid_until} intro={quote.intro_text} terms={quote.terms_text} title={quote.document?.title ?? null} footer={quote.document?.footer ?? null} />
-          </section>
-        )}
+        <aside className={`${ui.card} ${styles.aside}`} aria-label="Totaal en versturen">
+          <div className={styles.totals}>
+            <h2 className={styles.totalsTitle}>Totaal</h2>
+            <div className={styles.row}><span>Excl. btw</span><span>{eur.format(totals.excl)}</span></div>
+            <div className={styles.row}><span>BTW {Number(quote.vat_rate)}%</span><span>{eur.format(totals.vat)}</span></div>
+            <div className={`${styles.row} ${styles.rowTotal}`}><span>Incl. btw</span><span>{eur.format(totals.incl)}</span></div>
+          </div>
+
+          {editable && (
+            <div className={styles.stepBlock}>
+              <div className={styles.stepHead}><span className={ui.step} aria-hidden="true">3</span> Voorbeeld bekijken</div>
+              <p className={styles.stepText}>Controleer hoe de offerte eruitziet op papier.</p>
+              <PreviewButton href={`/offertes/${quote.id}/voorbeeld`} />
+            </div>
+          )}
+
+          <div className={styles.stepBlock}>
+            <div className={styles.stepHead}>
+              {editable && <span className={ui.step} aria-hidden="true">4</span>}
+              {editable ? "Versturen naar de klant" : "Offerte voor de klant"}
+            </div>
+            <SendQuote quoteId={quote.id} status={quote.status} hasLines={lines.length > 0} clientEmail={client?.email} link={`${appUrl()}/q/${quote.public_token}`} />
+            {!editable && <PreviewButton href={`/offertes/${quote.id}/voorbeeld`} />}
+          </div>
+        </aside>
       </div>
-
-      <aside style={{ ...card, position: "sticky", top: 24, display: "flex", flexDirection: "column", gap: 10, fontVariantNumeric: "tabular-nums" }}>
-        <Row label="Totaal excl. btw" value={eur.format(totals.excl)} />
-        <Row label={`BTW ${Number(quote.vat_rate)}%`} value={eur.format(totals.vat)} />
-        <hr style={{ border: 0, borderTop: "1px solid var(--border)" }} />
-        <Row label="Totaal incl. btw" value={eur.format(totals.incl)} strong />
-        <hr style={{ border: 0, borderTop: "1px solid var(--border)" }} />
-        <SendQuote quoteId={quote.id} status={quote.status} link={`${appUrl()}/q/${quote.public_token}`} />
-      </aside>
-    </div>
-  );
-}
-
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, fontWeight: strong ? 500 : 400, fontSize: strong ? 18 : 15 }}>
-      <span style={{ color: strong ? "var(--foreground)" : "var(--text-secondary)" }}>{label}</span>
-      <span>{value}</span>
     </div>
   );
 }

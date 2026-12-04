@@ -17,7 +17,7 @@ export function DeleteButton({ id, name }: { id: string; name: string }) {
     );
   }
   return (
-    <span style={{ display: "inline-flex", gap: 6 }}>
+    <span style={{ display: "inline-flex", flexWrap: "wrap", gap: "var(--space-2)" }} role="group" aria-label={`${name} verwijderen bevestigen`}>
       <Button variant="danger" size="sm" loading={pending} onClick={() => start(async () => { await deleteComponent(id); })}>
         Ja, verwijder met atomen
       </Button>

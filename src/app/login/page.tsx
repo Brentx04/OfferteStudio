@@ -1,42 +1,68 @@
+import { FileText, KanbanSquare, Send } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LoginForm } from "./login-form";
+import styles from "./login.module.css";
+
+const points = [
+  {
+    icon: FileText,
+    title: "Offertes opbouwen",
+    text: "Kies componenten uit de inventaris en de prijs rekent mee.",
+  },
+  {
+    icon: Send,
+    title: "Versturen met één klik",
+    text: "De klant krijgt een e-mail met een link en antwoordt online.",
+  },
+  {
+    icon: KanbanSquare,
+    title: "Opvolgen in de pipeline",
+    text: "Zie per aanvraag waar ze staat, van eerste contact tot goedkeuring.",
+  },
+];
 
 export default function LoginPage() {
   return (
-    <main
-      style={{
-        minHeight: "100vh",
-        display: "grid",
-        placeItems: "center",
-        padding: 24,
-      }}
-    >
-      <div style={{ position: "absolute", top: 20, right: 20 }}>
-        <ThemeToggle />
-      </div>
-      <div
-        style={{
-          width: "100%",
-          maxWidth: 380,
-          display: "flex",
-          flexDirection: "column",
-          gap: 28,
-          background: "var(--surface)",
-          border: "1px solid var(--border)",
-          borderRadius: 16,
-          padding: 32,
-        }}
-      >
-        <Logo />
-        <div>
-          <h1 style={{ fontSize: 22, fontWeight: 500 }}>Inloggen</h1>
-          <p style={{ color: "var(--text-secondary)", marginTop: 4 }}>
-            Beheer van offertes en aanvragen.
-          </p>
+    <main className={styles.page}>
+      <aside className={styles.brand}>
+        <Logo size={40} />
+
+        <div className={styles.pitch}>
+          <h2 className={styles.headline}>Van aanvraag tot goedgekeurde offerte, op één plek.</h2>
+          <ul className={styles.points}>
+            {points.map(({ icon: Icon, title, text }) => (
+              <li key={title}>
+                <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+                <div>
+                  <div className={styles.pointTitle}>{title}</div>
+                  <div className={styles.pointText}>{text}</div>
+                </div>
+              </li>
+            ))}
+          </ul>
         </div>
-        <LoginForm />
-      </div>
+
+        <p className={styles.brandFoot}>Electro Technics · Beheeromgeving</p>
+      </aside>
+
+      <section className={styles.formSide}>
+        <div className={styles.theme}>
+          <ThemeToggle />
+        </div>
+
+        <div className={styles.formWrap}>
+          <div className={styles.mobileLogo}>
+            <Logo size={36} />
+          </div>
+          <header>
+            <h1 className={styles.title}>Inloggen</h1>
+            <p className={styles.text}>Log in om offertes en aanvragen te beheren.</p>
+          </header>
+          <LoginForm />
+          <p className={styles.help}>Geen toegang? Vraag een account aan bij de beheerder.</p>
+        </div>
+      </section>
     </main>
   );
 }

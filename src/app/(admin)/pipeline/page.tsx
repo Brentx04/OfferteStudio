@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { eur, quoteNumber, quoteTotals } from "@/lib/money";
+import { PageHeader } from "@/components/ui/page-header";
+import ui from "@/components/ui/ui.module.css";
 import { Board, type BoardCard } from "./board";
 
 type Row = {
@@ -32,16 +34,17 @@ export default async function PipelinePage() {
   });
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-      <header>
-        <h1 style={{ fontSize: 26, fontWeight: 500 }}>Pipeline</h1>
-        <p style={{ color: "var(--text-secondary)", marginTop: 4 }}>
-          Sleep een aanvraag naar een andere kolom. Klik op de titel om de aanvraag te openen. Met het toetsenbord: spatie om op te pakken, pijltjes om te verplaatsen.
-        </p>
-      </header>
-      {error && <p style={{ color: "var(--danger)" }}>De pipeline kon niet geladen worden.</p>}
+    <div className={ui.page}>
+      <PageHeader
+        title="Pipeline"
+        description="Sleep een aanvraag naar een andere kolom om de stand bij te werken. Met het toetsenbord: spatie om op te pakken, pijltjes om te verplaatsen."
+      />
+      {error && <p className={ui.error} role="alert">De pipeline kon niet geladen worden. Vernieuw de pagina om het opnieuw te proberen.</p>}
       {!error && cards.length === 0 ? (
-        <EmptyState title="Nog geen aanvragen" description="Voeg een aanvraag toe op de pagina Aanvragen." />
+        <EmptyState
+          title="Nog geen aanvragen"
+          description="Voeg een aanvraag toe op de pagina Aanvragen. Ze verschijnt dan hier in de eerste kolom."
+        />
       ) : (
         <Board cards={cards} />
       )}

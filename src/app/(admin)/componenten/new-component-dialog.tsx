@@ -5,6 +5,9 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/arc/button/button";
 import { Input } from "@/components/arc/input/input";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/arc/dialog/dialog";
+import { useToastStack } from "@/components/arc/toast-stack/toast-stack";
+import ui from "@/components/ui/ui.module.css";
+import styles from "./components.module.css";
 import { createComponent } from "./actions";
 
 let nextId = 1;
@@ -15,6 +18,7 @@ export function NewComponentDialog() {
   const [atoms, setAtoms] = useState(() => [newAtom()]);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
+  const { toast } = useToastStack();
 
   async function submit(formData: FormData) {
     setPending(true);
@@ -24,6 +28,7 @@ export function NewComponentDialog() {
     if (res.error) return setError(res.error);
     setOpen(false);
     setAtoms([newAtom()]);
+    toast({ type: "success", title: "Component opgeslagen", description: "U kunt het nu op een offerte zetten." });
   }
 
   return (
@@ -37,18 +42,18 @@ export function NewComponentDialog() {
         title="Nieuw component"
         description="Een component bestaat uit atomen. Die maak je hier meteen aan."
       >
-        <form action={submit} style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+        <form action={submit} className={ui.formStack}>
           <Input label="Naam" name="name" placeholder="Stopcontact" required />
-          <Input label="Categorie" name="category" placeholder="Schakelmateriaal" />
-          <Input label="Omschrijving" name="description" />
+          <div className={ui.formGrid}>
+            <Input label="Categorie" name="category" placeholder="Schakelmateriaal" />
+            <Input label="Omschrijving" name="description" />
+          </div>
 
-          <fieldset style={{ border: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-            <legend style={{ fontWeight: 500, marginBottom: 8 }}>Atomen</legend>
+          <fieldset style={{ border: 0, padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "var(--space-3)", minWidth: 0 }}>
+            <legend style={{ fontWeight: 500, marginBottom: "var(--space-1)" }}>Atomen</legend>
+            <p className={`${ui.muted} ${ui.small}`} style={{ margin: 0 }}>De onderdelen van dit component, elk met een eigen prijs.</p>
             {atoms.map((a, i) => (
-              <div
-                key={a.key}
-                style={{ display: "grid", gridTemplateColumns: "2fr 1fr 80px 100px auto", gap: 8, alignItems: "end" }}
-              >
+              <div key={a.key} className={styles.atomRow}>
                 <Input label={i === 0 ? "Atoom" : "Atoom " + (i + 1)} name="atom_name" placeholder="Dekplaatje" />
                 <Input label="Artikelnr." name="atom_sku" />
                 <Input label="Aantal" name="atom_qty" type="number" min="0.001" step="any" defaultValue="1" />
@@ -56,24 +61,24 @@ export function NewComponentDialog() {
                 <Button
                   type="button"
                   variant="ghost"
-                  aria-label="Atoom verwijderen"
+                  aria-label={`Atoom ${i + 1} verwijderen`}
                   disabled={atoms.length === 1}
                   onClick={() => setAtoms((l) => l.filter((x) => x.key !== a.key))}
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
                 </Button>
               </div>
             ))}
             <div>
               <Button type="button" variant="secondary" size="sm" onClick={() => setAtoms((l) => [...l, newAtom()])}>
-                <Plus size={14} /> Atoom toevoegen
+                <Plus size={14} strokeWidth={1.75} aria-hidden="true" /> Atoom toevoegen
               </Button>
             </div>
           </fieldset>
 
-          {error && <p role="alert" style={{ color: "var(--danger)" }}>{error}</p>}
+          {error && <p role="alert" className={ui.error}>{error}</p>}
 
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+          <div className={ui.formActions}>
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
               Annuleren
             </Button>
