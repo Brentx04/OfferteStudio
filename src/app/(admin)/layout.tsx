@@ -6,6 +6,7 @@ import { signOut } from "@/app/login/actions";
 import { NavLink } from "./nav-link";
 
 const nav = [
+  { href: "/pipeline", label: "Pipeline" },
   { href: "/aanvragen", label: "Aanvragen" },
   { href: "/componenten", label: "Componenten" },
   { href: "/inbox", label: "Inbox" },
