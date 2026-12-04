@@ -5,7 +5,10 @@ import { Button } from "@/components/arc/button/button";
 import { signOut } from "@/app/login/actions";
 import { NavLink } from "./nav-link";
 
-const nav = [{ href: "/componenten", label: "Componenten" }];
+const nav = [
+  { href: "/aanvragen", label: "Aanvragen" },
+  { href: "/componenten", label: "Componenten" },
+];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -22,11 +25,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       >
         <Logo size={34} />
         <nav style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
-          {nav.map((n) => (
-            <NavLink key={n.href} href={n.href}>
-              {n.label}
-            </NavLink>
-          ))}
+          <Suspense
+            fallback={nav.map((n) => (
+              <span key={n.href} style={{ padding: "8px 12px" }}>{n.label}</span>
+            ))}
+          >
+            {nav.map((n) => (
+              <NavLink key={n.href} href={n.href}>
+                {n.label}
+              </NavLink>
+            ))}
+          </Suspense>
         </nav>
         <div style={{ display: "flex", gap: 8 }}>
           <ThemeToggle />

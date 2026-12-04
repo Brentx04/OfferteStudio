@@ -14,7 +14,7 @@ export async function signIn(_prev: LoginState, formData: FormData): Promise<Log
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { error: "E-mailadres of wachtwoord klopt niet." };
 
-  redirect("/componenten");
+  redirect("/aanvragen");
 }
 
 export async function signOut() {
