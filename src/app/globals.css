@@ -12,3 +12,37 @@ body {
   color: var(--foreground);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
+
+/* Printing a quote: only the paper pages, no admin chrome. */
+@page {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  .admin-aside,
+  .no-print {
+    display: none !important;
+  }
+  .admin-shell {
+    display: block !important;
+  }
+  .admin-shell > main {
+    padding: 0 !important;
+  }
+  body {
+    background: #fff !important;
+  }
+  .doc-pages {
+    gap: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  .doc-page {
+    box-shadow: none !important;
+    break-after: page;
+    margin: 0 !important;
+  }
+  .doc-page:last-child {
+    break-after: auto;
+  }
+}

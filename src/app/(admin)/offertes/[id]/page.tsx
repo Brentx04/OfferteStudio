@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/arc/badge/badge";
 import { eur, lineTotal, quoteNumber, quoteTotals } from "@/lib/money";
-import { AddComponent, QuantityInput, RemoveLine, SettingsForm } from "./builder-parts";
+import { AddComponent, PreviewButton, QuantityInput, RemoveLine, SettingsForm } from "./builder-parts";
 
 type Atom = { name: string; sku: string | null; unit_price: number; quantity: number };
 type Quote = {
-  id: string; number: number; status: string; vat_rate: number; intro_text: string | null;
+  id: string; number: number; status: string; vat_rate: number; intro_text: string | null; terms_text: string | null; document: { title?: string; footer?: string } | null;
   valid_until: string | null; created_at: string;
   requests: { id: string; title: string; clients: { name: string; email: string } | null } | null;
   quote_lines: { id: string; name: string; quantity: number; unit_price: number; position: number; atoms_snapshot: Atom[] }[];
@@ -20,7 +20,7 @@ export default async function QuotePage({ params }: PageProps<"/offertes/[id]">)
   const [{ data: quote }, { data: comps }] = await Promise.all([
     supabase
       .from("quotes")
-      .select("id, number, status, vat_rate, intro_text, valid_until, created_at, requests(id, title, clients(name, email)), quote_lines(id, name, quantity, unit_price, position, atoms_snapshot)")
+      .select("id, number, status, vat_rate, intro_text, terms_text, document, valid_until, created_at, requests(id, title, clients(name, email)), quote_lines(id, name, quantity, unit_price, position, atoms_snapshot)")
       .eq("id", id)
       .maybeSingle<Quote>(),
     supabase.from("components").select("id, name").order("name"),
@@ -41,7 +41,10 @@ export default async function QuotePage({ params }: PageProps<"/offertes/[id]">)
             <h1 style={{ fontSize: 26, fontWeight: 500 }}>{quoteNumber(quote.number, quote.created_at)}</h1>
             <p style={{ color: "var(--text-secondary)", marginTop: 4 }}>{quote.requests?.clients?.name}</p>
           </div>
-          <Badge>{editable ? "Concept" : quote.status}</Badge>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <Badge>{editable ? "Concept" : quote.status}</Badge>
+            <PreviewButton href={`/offertes/${quote.id}/voorbeeld`} />
+          </div>
         </header>
 
         <section style={{ ...card, display: "flex", flexDirection: "column", gap: 16 }}>
@@ -72,7 +75,7 @@ export default async function QuotePage({ params }: PageProps<"/offertes/[id]">)
         {editable && (
           <section style={card}>
             <h2 style={{ fontSize: 18, fontWeight: 500, marginBottom: 14 }}>Instellingen</h2>
-            <SettingsForm quoteId={quote.id} vatRate={Number(quote.vat_rate)} validUntil={quote.valid_until} intro={quote.intro_text} />
+            <SettingsForm quoteId={quote.id} vatRate={Number(quote.vat_rate)} validUntil={quote.valid_until} intro={quote.intro_text} terms={quote.terms_text} title={quote.document?.title ?? null} footer={quote.document?.footer ?? null} />
           </section>
         )}
       </div>

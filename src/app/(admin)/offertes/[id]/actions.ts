@@ -70,12 +70,21 @@ export async function updateQuoteSettings(quoteId: string, formData: FormData): 
   if (!Number.isFinite(vat) || vat < 0 || vat > 100) return { error: "BTW-percentage moet tussen 0 en 100 liggen." };
   const validUntil = String(formData.get("valid_until") ?? "") || null;
   const intro = String(formData.get("intro_text") ?? "").trim() || null;
+  const terms = String(formData.get("terms_text") ?? "").trim() || null;
+  const title = String(formData.get("title") ?? "").trim();
+  const footer = String(formData.get("footer") ?? "").trim();
 
   const supabase = await createClient();
   if (!(await draftQuoteId(supabase, quoteId))) return { error: "Deze offerte kan niet meer aangepast worden." };
   const { error } = await supabase
     .from("quotes")
-    .update({ vat_rate: vat, valid_until: validUntil, intro_text: intro })
+    .update({
+      vat_rate: vat,
+      valid_until: validUntil,
+      intro_text: intro,
+      terms_text: terms,
+      document: { ...(title && { title }), ...(footer && { footer }) },
+    })
     .eq("id", quoteId);
   if (error) return { error: "Opslaan is mislukt." };
   revalidatePath(`/offertes/${quoteId}`);

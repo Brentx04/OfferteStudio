@@ -1,0 +1,189 @@
+import { Logo } from "@/components/brand/logo";
+import { eur, lineTotal, round2 } from "@/lib/money";
+import { PAGE, atomsText, paginate, type DocLine } from "@/lib/document";
+
+// The document is paper: fixed light colours on purpose, so it looks the same
+// in light mode, dark mode, on the client page and when printed.
+const INK = "#16181d";
+const MUTED = "#5f6673";
+const RULE = "#e3e5ea";
+
+export type DocCompany = {
+  name: string; address: string | null; postal_code: string | null; city: string | null;
+  vat_number: string | null; email: string | null; phone: string | null; accent_color: string;
+};
+export type DocClient = { name: string; email: string; address: string | null; vat_number: string | null } | null;
+
+export type QuoteDocData = {
+  number: string;
+  date: string;
+  validUntil: string | null;
+  vatRate: number;
+  title: string | null;
+  intro: string | null;
+  terms: string | null;
+  footer: string | null;
+  company: DocCompany;
+  client: DocClient;
+  lines: DocLine[];
+};
+
+const dateFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "long", year: "numeric" });
+const fmtDate = (d: string | null) => (d ? dateFmt.format(new Date(d)) : "");
+
+export function QuoteDocument({ data }: { data: QuoteDocData }) {
+  const { company: c, client } = data;
+  const accent = c.accent_color;
+  const pages = paginate(data.lines, data.intro, data.terms);
+
+  const excl = round2(data.lines.reduce((s, l) => s + lineTotal(l), 0));
+  const vat = round2((excl * data.vatRate) / 100);
+  const incl = round2(excl + vat);
+
+  return (
+    <div
+      className="doc-pages"
+      style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 24, padding: "8px 0" }}
+    >
+      {pages.map((p, i) => (
+        <section
+          key={i}
+          className="doc-page"
+          aria-label={`Pagina ${i + 1} van ${pages.length}`}
+          style={{
+            width: `${PAGE.width}mm`,
+            height: `${PAGE.height}mm`,
+            background: "#fff",
+            color: INK,
+            boxShadow: "0 1px 3px rgba(0,0,0,.12), 0 8px 24px rgba(0,0,0,.08)",
+            padding: `${PAGE.padTop}mm ${PAGE.padX}mm ${PAGE.padBottom}mm`,
+            display: "flex",
+            flexDirection: "column",
+            fontSize: "10pt",
+            lineHeight: 1.4,
+            overflow: "hidden",
+            flex: "none",
+          }}
+        >
+          {p.first ? (
+            <FirstHeader data={data} accent={accent} client={client} />
+          ) : (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: "5mm", borderBottom: `1px solid ${RULE}`, marginBottom: "5mm" }}>
+              <Logo size={26} ink={INK} accent={accent} />
+              <span style={{ color: MUTED }}>{data.number}</span>
+            </div>
+          )}
+
+          {p.first && data.intro && (
+            <p style={{ whiteSpace: "pre-wrap", marginBottom: "6mm" }}>{data.intro}</p>
+          )}
+
+          {p.lines.length > 0 && (
+            <table style={{ width: "100%", borderCollapse: "collapse", fontVariantNumeric: "tabular-nums" }}>
+              <thead>
+                <tr style={{ color: MUTED, fontSize: "8.5pt", textAlign: "left", textTransform: "none" }}>
+                  <th style={{ fontWeight: 500, padding: "0 0 2mm" }}>Omschrijving</th>
+                  <th style={{ fontWeight: 500, textAlign: "right", width: "16mm" }}>Aantal</th>
+                  <th style={{ fontWeight: 500, textAlign: "right", width: "24mm" }}>Prijs</th>
+                  <th style={{ fontWeight: 500, textAlign: "right", width: "26mm" }}>Totaal</th>
+                </tr>
+              </thead>
+              <tbody>
+                {p.lines.map((l) => (
+                  <tr key={l.id} style={{ borderTop: `1px solid ${RULE}`, verticalAlign: "top" }}>
+                    <td style={{ padding: "2.5mm 4mm 2.5mm 0" }}>
+                      <div style={{ fontWeight: 600 }}>{l.name}</div>
+                      <div style={{ color: MUTED, fontSize: "8.5pt" }}>{atomsText(l)}</div>
+                    </td>
+                    <td style={{ textAlign: "right", paddingTop: "2.5mm" }}>{Number(l.quantity)}</td>
+                    <td style={{ textAlign: "right", paddingTop: "2.5mm" }}>{eur.format(Number(l.unit_price))}</td>
+                    <td style={{ textAlign: "right", paddingTop: "2.5mm", fontWeight: 600 }}>{eur.format(lineTotal(l))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {p.last && (
+            <div style={{ marginTop: "6mm", fontVariantNumeric: "tabular-nums" }}>
+              <div style={{ marginLeft: "auto", width: "78mm", borderTop: `1px solid ${RULE}`, paddingTop: "3mm", display: "grid", gap: "1.5mm" }}>
+                <TotalRow label="Totaal excl. btw" value={eur.format(excl)} />
+                <TotalRow label={`BTW ${data.vatRate}%`} value={eur.format(vat)} />
+                <div style={{ borderTop: `2px solid ${accent}`, marginTop: "1.5mm", paddingTop: "2mm" }}>
+                  <TotalRow label="Totaal incl. btw" value={eur.format(incl)} strong />
+                </div>
+              </div>
+              {data.terms && (
+                <div style={{ marginTop: "8mm" }}>
+                  <div style={{ fontWeight: 600, marginBottom: "1.5mm" }}>Voorwaarden</div>
+                  <p style={{ whiteSpace: "pre-wrap", color: MUTED, fontSize: "9pt" }}>{data.terms}</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          <footer
+            style={{
+              marginTop: "auto",
+              paddingTop: "3mm",
+              borderTop: `1px solid ${RULE}`,
+              display: "flex",
+              justifyContent: "space-between",
+              gap: "8mm",
+              color: MUTED,
+              fontSize: "8pt",
+            }}
+          >
+            <span>{data.footer || [c.name, c.vat_number && `BTW ${c.vat_number}`, c.email].filter(Boolean).join(" · ")}</span>
+            <span>Pagina {i + 1} van {pages.length}</span>
+          </footer>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function FirstHeader({ data, accent, client }: { data: QuoteDocData; accent: string; client: DocClient }) {
+  const c = data.company;
+  return (
+    <div style={{ marginBottom: "8mm" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10mm" }}>
+        <Logo size={40} ink={INK} accent={accent} />
+        <div style={{ textAlign: "right", color: MUTED, fontSize: "8.5pt", lineHeight: 1.5 }}>
+          <div style={{ color: INK, fontWeight: 600 }}>{c.name}</div>
+          {c.address && <div>{c.address}</div>}
+          {(c.postal_code || c.city) && <div>{[c.postal_code, c.city].filter(Boolean).join(" ")}</div>}
+          {c.vat_number && <div>BTW {c.vat_number}</div>}
+          {c.email && <div>{c.email}</div>}
+          {c.phone && <div>{c.phone}</div>}
+        </div>
+      </div>
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "10mm", marginTop: "12mm" }}>
+        <div style={{ lineHeight: 1.5 }}>
+          <div style={{ color: MUTED, fontSize: "8.5pt" }}>Offerte voor</div>
+          <div style={{ fontWeight: 600 }}>{client?.name}</div>
+          {client?.address && <div>{client.address}</div>}
+          {client?.vat_number && <div>BTW {client.vat_number}</div>}
+        </div>
+        <div style={{ textAlign: "right", color: MUTED, fontSize: "9pt", lineHeight: 1.5 }}>
+          <div>Datum: {fmtDate(data.date)}</div>
+          {data.validUntil && <div>Geldig tot: {fmtDate(data.validUntil)}</div>}
+        </div>
+      </div>
+
+      <h1 style={{ marginTop: "10mm", fontSize: "20pt", fontWeight: 500, lineHeight: 1.15 }}>
+        {data.title || "Offerte"} <span style={{ color: accent }}>{data.number}</span>
+      </h1>
+    </div>
+  );
+}
+
+function TotalRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", fontWeight: strong ? 700 : 400, fontSize: strong ? "12pt" : undefined, color: strong ? INK : MUTED }}>
+      <span>{label}</span>
+      <span style={{ color: INK }}>{value}</span>
+    </div>
+  );
+}

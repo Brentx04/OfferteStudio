@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/arc/button/button";
 import { Input } from "@/components/arc/input/input";
@@ -67,7 +68,7 @@ export function RemoveLine({ quoteId, lineId, name }: { quoteId: string; lineId:
   );
 }
 
-export function SettingsForm({ quoteId, vatRate, validUntil, intro }: { quoteId: string; vatRate: number; validUntil: string | null; intro: string | null }) {
+export function SettingsForm({ quoteId, vatRate, validUntil, intro, terms, title, footer }: { quoteId: string; vatRate: number; validUntil: string | null; intro: string | null; terms: string | null; title: string | null; footer: string | null }) {
   const [state, setState] = useState<{ error?: string; saved?: boolean }>({});
   const [pending, start] = useTransition();
   return (
@@ -79,12 +80,24 @@ export function SettingsForm({ quoteId, vatRate, validUntil, intro }: { quoteId:
         <Input label="BTW-percentage" name="vat_rate" type="number" min="0" max="100" step="0.01" defaultValue={vatRate} />
         <Input label="Geldig tot" name="valid_until" type="date" defaultValue={validUntil ?? ""} />
       </div>
+      <Input label="Titel van het document" name="title" placeholder="Offerte" defaultValue={title ?? ""} />
       <Textarea label="Inleidende tekst" name="intro_text" defaultValue={intro ?? ""} />
+      <Textarea label="Voorwaarden" name="terms_text" defaultValue={terms ?? ""} />
+      <Input label="Voettekst" name="footer" description="Leeg laten voor de standaard bedrijfsgegevens." defaultValue={footer ?? ""} />
       <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
         <Button type="submit" variant="secondary" loading={pending}>Instellingen opslaan</Button>
         {state.error && <span role="alert" style={{ color: "var(--danger)" }}>{state.error}</span>}
         {state.saved && !state.error && <span style={{ color: "var(--success)" }}>Opgeslagen</span>}
       </div>
     </form>
+  );
+}
+
+export function PreviewButton({ href }: { href: string }) {
+  const router = useRouter();
+  return (
+    <Button type="button" variant="secondary" onClick={() => router.push(href)}>
+      Voorbeeld
+    </Button>
   );
 }
