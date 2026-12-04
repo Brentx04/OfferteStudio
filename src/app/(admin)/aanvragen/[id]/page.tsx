@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";
-import { statusLabel, statusTone } from "@/lib/pipeline";
+import { quoteStatusLabel, statusLabel, statusTone } from "@/lib/pipeline";
 import { quoteNumber } from "@/lib/money";
 import { createQuote } from "../actions";
 
@@ -56,7 +56,7 @@ export default async function RequestPage({ params }: PageProps<"/aanvragen/[id]
             style={{ display: "flex", justifyContent: "space-between", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "14px 20px" }}
           >
             <span style={{ fontWeight: 500 }}>{quoteNumber(q.number, q.created_at)}</span>
-            <Badge size="sm">{q.status === "draft" ? "Concept" : q.status}</Badge>
+            <Badge size="sm">{quoteStatusLabel(q.status)}</Badge>
           </Link>
         ))}
       </section>

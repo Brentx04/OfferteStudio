@@ -16,3 +16,12 @@ export const statusLabel = (s: string) => PIPELINE.find((p) => p.status === s)?.
 
 export const statusTone = (s: string): "neutral" | "success" | "info" | "warning" | "danger" =>
   s === "goedgekeurd" ? "success" : s === "afgekeurd" ? "danger" : s === "offerte_verstuurd" || s === "wachten" ? "info" : s === "nieuwe_aanvraag" || s === "te_contacteren" ? "warning" : "neutral";
+
+export const quoteStatusLabel = (s: string) =>
+  ({
+    draft: "Concept",
+    sent: "Verstuurd",
+    approved: "Goedgekeurd",
+    rejected: "Geweigerd",
+    revision_requested: "Aangepaste offerte gevraagd",
+  })[s] ?? s;

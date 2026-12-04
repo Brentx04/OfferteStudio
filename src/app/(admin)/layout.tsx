@@ -8,6 +8,7 @@ import { NavLink } from "./nav-link";
 const nav = [
   { href: "/aanvragen", label: "Aanvragen" },
   { href: "/componenten", label: "Componenten" },
+  { href: "/inbox", label: "Inbox" },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

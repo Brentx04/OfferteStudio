@@ -7,6 +7,7 @@ import { Button } from "@/components/arc/button/button";
 import { Input } from "@/components/arc/input/input";
 import { Textarea } from "@/components/arc/textarea/textarea";
 import { Select } from "@/components/arc/select/select";
+import { sendQuote, type SendQuoteResult } from "./send-actions";
 import { addQuoteLine, removeLine, updateLineQuantity, updateQuoteSettings } from "./actions";
 
 export function AddComponent({ quoteId, options }: { quoteId: string; options: { value: string; label: string }[] }) {
@@ -99,5 +100,47 @@ export function PreviewButton({ href }: { href: string }) {
     <Button type="button" variant="secondary" onClick={() => router.push(href)}>
       Voorbeeld
     </Button>
+  );
+}
+
+export function SendQuote({ quoteId, status, link }: { quoteId: string; status: string; link: string }) {
+  const [result, setResult] = useState<SendQuoteResult>();
+  const [pending, start] = useTransition();
+  const [copied, setCopied] = useState(false);
+  const shownLink = result?.link ?? (status !== "draft" ? link : undefined);
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {status === "draft" && !result?.ok && (
+        <Button loading={pending} onClick={() => start(async () => setResult(await sendQuote(quoteId)))}>
+          Verstuur offerte
+        </Button>
+      )}
+      {result?.error && <p role="alert" style={{ color: "var(--danger)" }}>{result.error}</p>}
+      {result?.ok && (
+        <p style={{ color: result.emailed ? "var(--success)" : "var(--text-secondary)", fontSize: 14 }}>
+          {result.emailed ? "Offerte verstuurd per e-mail." : result.emailNote}
+        </p>
+      )}
+      {shownLink && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <span style={{ color: "var(--text-secondary)", fontSize: 13 }}>Link voor de klant</span>
+          <code style={{ fontSize: 12, wordBreak: "break-all", color: "var(--text-secondary)" }}>{shownLink}</code>
+          <div style={{ display: "flex", gap: 8 }}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={async () => { await navigator.clipboard.writeText(shownLink); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+            >
+              {copied ? "Gekopieerd" : "Link kopiëren"}
+            </Button>
+            <a href={shownLink} target="_blank" rel="noreferrer">
+              <Button type="button" variant="ghost" size="sm" tabIndex={-1}>Openen</Button>
+            </a>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

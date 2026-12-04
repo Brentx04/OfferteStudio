@@ -3,11 +3,13 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/arc/badge/badge";
 import { eur, lineTotal, quoteNumber, quoteTotals } from "@/lib/money";
-import { AddComponent, PreviewButton, QuantityInput, RemoveLine, SettingsForm } from "./builder-parts";
+import { quoteStatusLabel } from "@/lib/pipeline";
+import { appUrl } from "@/lib/email";
+import { AddComponent, PreviewButton, SendQuote, QuantityInput, RemoveLine, SettingsForm } from "./builder-parts";
 
 type Atom = { name: string; sku: string | null; unit_price: number; quantity: number };
 type Quote = {
-  id: string; number: number; status: string; vat_rate: number; intro_text: string | null; terms_text: string | null; document: { title?: string; footer?: string } | null;
+  id: string; number: number; status: string; public_token: string; vat_rate: number; intro_text: string | null; terms_text: string | null; document: { title?: string; footer?: string } | null;
   valid_until: string | null; created_at: string;
   requests: { id: string; title: string; clients: { name: string; email: string } | null } | null;
   quote_lines: { id: string; name: string; quantity: number; unit_price: number; position: number; atoms_snapshot: Atom[] }[];
@@ -20,7 +22,7 @@ export default async function QuotePage({ params }: PageProps<"/offertes/[id]">)
   const [{ data: quote }, { data: comps }] = await Promise.all([
     supabase
       .from("quotes")
-      .select("id, number, status, vat_rate, intro_text, terms_text, document, valid_until, created_at, requests(id, title, clients(name, email)), quote_lines(id, name, quantity, unit_price, position, atoms_snapshot)")
+      .select("id, number, status, public_token, vat_rate, intro_text, terms_text, document, valid_until, created_at, requests(id, title, clients(name, email)), quote_lines(id, name, quantity, unit_price, position, atoms_snapshot)")
       .eq("id", id)
       .maybeSingle<Quote>(),
     supabase.from("components").select("id, name").order("name"),
@@ -42,7 +44,7 @@ export default async function QuotePage({ params }: PageProps<"/offertes/[id]">)
             <p style={{ color: "var(--text-secondary)", marginTop: 4 }}>{quote.requests?.clients?.name}</p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <Badge>{editable ? "Concept" : quote.status}</Badge>
+            <Badge tone={quote.status === "approved" ? "success" : quote.status === "rejected" ? "danger" : quote.status === "sent" ? "info" : "neutral"}>{quoteStatusLabel(quote.status)}</Badge>
             <PreviewButton href={`/offertes/${quote.id}/voorbeeld`} />
           </div>
         </header>
@@ -85,6 +87,8 @@ export default async function QuotePage({ params }: PageProps<"/offertes/[id]">)
         <Row label={`BTW ${Number(quote.vat_rate)}%`} value={eur.format(totals.vat)} />
         <hr style={{ border: 0, borderTop: "1px solid var(--border)" }} />
         <Row label="Totaal incl. btw" value={eur.format(totals.incl)} strong />
+        <hr style={{ border: 0, borderTop: "1px solid var(--border)" }} />
+        <SendQuote quoteId={quote.id} status={quote.status} link={`${appUrl()}/q/${quote.public_token}`} />
       </aside>
     </div>
   );

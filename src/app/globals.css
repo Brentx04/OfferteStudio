@@ -46,3 +46,33 @@ body {
     break-after: auto;
   }
 }
+
+/* Client quote page: pages on the left, floating price block on the right. */
+.client-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: start;
+}
+.client-aside {
+  position: sticky;
+  top: 24px;
+}
+@media (max-width: 1100px) {
+  .client-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .client-aside {
+    order: -1;
+    position: static;
+  }
+}
+@media print {
+  .client-aside {
+    display: none !important;
+  }
+  .client-grid {
+    display: block !important;
+    padding: 0 !important;
+  }
+}
