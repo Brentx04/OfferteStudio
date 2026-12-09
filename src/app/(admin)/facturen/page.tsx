@@ -1,11 +1,10 @@
-import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { InvoiceStatusBadge } from "@/components/ui/status-badge";
 import ui from "@/components/ui/ui.module.css";
-import { eur, invoiceNumber, quoteNumber, round2 } from "@/lib/money";
+import { inclVat, invoiceNumber, quoteNumber } from "@/lib/money";
+import { InvoiceList, type InvoiceRow } from "./invoice-list";
 
 type Row = {
   id: string;
@@ -14,24 +13,35 @@ type Row = {
   amount_excl_vat: number | string;
   vat_rate: number | string;
   status: string;
+  sent_at: string | null;
   created_at: string;
   quotes: {
     number: number;
     created_at: string;
-    requests: { title: string; clients: { name: string } | null } | null;
+    requests: { id: string; title: string; clients: { name: string } | null } | null;
   } | null;
 };
-
-const dateFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short", year: "numeric" });
 
 export default async function InvoicesPage() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("invoices")
-    .select("id, number, percentage, amount_excl_vat, vat_rate, status, created_at, quotes(number, created_at, requests(title, clients(name)))")
+    .select("id, number, percentage, amount_excl_vat, vat_rate, status, sent_at, created_at, quotes(number, created_at, requests(id, title, clients(name)))")
     .order("created_at", { ascending: false })
     .overrideTypes<Row[]>();
-  const rows = data ?? [];
+
+  const rows: InvoiceRow[] = (data ?? []).map((r) => ({
+    id: r.id,
+    label: invoiceNumber(r.number, r.created_at),
+    client: r.quotes?.requests?.clients?.name ?? "",
+    requestTitle: r.quotes?.requests?.title ?? "",
+    quoteLabel: r.quotes ? quoteNumber(r.quotes.number, r.quotes.created_at) : "",
+    percentage: Number(r.percentage),
+    totalIncl: inclVat(Number(r.amount_excl_vat), r.vat_rate),
+    status: r.status,
+    createdAt: r.created_at,
+    sentAt: r.sent_at,
+  }));
 
   return (
     <div className={ui.page}>
@@ -46,28 +56,9 @@ export default async function InvoicesPage() {
       )}
 
       {rows.length > 0 && (
-        <div className={ui.group}>
-          {rows.map((r) => (
-            <Link key={r.id} href={`/facturen/${r.id}`} className={ui.rowLink}>
-              <div className={ui.rowMain}>
-                <span className={ui.rowTitle}>
-                  {[invoiceNumber(r.number, r.created_at), r.quotes?.requests?.clients?.name].filter(Boolean).join(" · ")}
-                </span>
-                <span className={ui.rowMeta}>
-                  {[
-                    `Voorschot ${Number(r.percentage)}%${r.quotes ? ` op ${quoteNumber(r.quotes.number, r.quotes.created_at)}` : ""}`,
-                    dateFmt.format(new Date(r.created_at)),
-                  ].join(" · ")}
-                </span>
-              </div>
-              <div className={ui.rowEnd}>
-                <span className={ui.num}>{eur.format(round2(Number(r.amount_excl_vat) * (1 + Number(r.vat_rate) / 100)))}</span>
-                <InvoiceStatusBadge status={r.status} />
-                <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
-              </div>
-            </Link>
-          ))}
-        </div>
+        <Suspense>
+          <InvoiceList rows={rows} />
+        </Suspense>
       )}
     </div>
   );

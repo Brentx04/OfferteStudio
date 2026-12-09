@@ -6,7 +6,7 @@ import { SettingsForm } from "./settings-form";
 export default async function SettingsPage() {
   const company = await getCompany();
   return (
-    <div className={`${ui.page} ${ui.narrow}`}>
+    <div className={ui.page}>
       <PageHeader
         title="Instellingen"
         description="Bedrijfsgegevens en huisstijl. Ze verschijnen in de app, op offertes, facturen en in e-mails."

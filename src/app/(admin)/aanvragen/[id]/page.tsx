@@ -10,6 +10,7 @@ import ui from "@/components/ui/ui.module.css";
 import { eur, invoiceNumber, quoteNumber, round2 } from "@/lib/money";
 import { createQuote } from "../actions";
 import styles from "./detail.module.css";
+import { StatusSelect } from "./status-select";
 
 type Req = {
   id: string; title: string; notes: string | null; status: string;
@@ -43,19 +44,13 @@ export default async function RequestPage({ params }: PageProps<"/aanvragen/[id]
         title={req.title}
         badge={<RequestStatusBadge status={req.status} />}
         description={c ? `Aanvraag van ${c.name}` : undefined}
+        action={<StatusSelect id={req.id} status={req.status} />}
       />
 
       <div className={styles.layout}>
         <Section
           title="Offertes"
           hint={quotes.length === 0 ? "Maak een eerste offerte om verder te gaan." : undefined}
-          action={
-            <form action={createQuote.bind(null, req.id)}>
-              <Button type="submit">
-                <Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Offerte maken
-              </Button>
-            </form>
-          }
         >
           {quotes.length === 0 ? (
             <div className={ui.group}>
@@ -74,15 +69,20 @@ export default async function RequestPage({ params }: PageProps<"/aanvragen/[id]
               ))}
             </div>
           )}
+          <form action={createQuote.bind(null, req.id)}>
+            <Button type="submit">
+              <Plus size={16} strokeWidth={1.75} aria-hidden="true" /> Offerte maken
+            </Button>
+          </form>
         </Section>
 
         {invoices.length > 0 && (
           <Section title="Facturen">
             <div className={ui.group}>
               {invoices.map((inv) => (
-                <Link key={inv.id} href={`/facturen/${inv.id}`} className={ui.rowLink}>
-                  <span className={ui.rowTitle}>{invoiceNumber(inv.number, inv.created_at)}</span>
-                  <div className={ui.rowEnd}>
+                <Link key={inv.id} href={`/facturen/${inv.id}`} className={`${ui.rowLink} ${styles.invRow}`}>
+                  <span className={`${ui.rowTitle} ${styles.invNumber}`}>{invoiceNumber(inv.number, inv.created_at)}</span>
+                  <div className={`${ui.rowEnd} ${styles.invEnd}`}>
                     <span className={ui.num}>{eur.format(round2(Number(inv.amount_excl_vat) * (1 + Number(inv.vat_rate) / 100)))}</span>
                     <InvoiceStatusBadge status={inv.status} />
                     <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />

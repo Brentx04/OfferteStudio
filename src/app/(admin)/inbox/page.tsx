@@ -1,37 +1,74 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { Badge } from "@/components/arc/badge/badge";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import ui from "@/components/ui/ui.module.css";
-import styles from "./inbox.module.css";
-import { invoiceNumber, quoteNumber } from "@/lib/money";
+import { groupInbox, type InboxMessage, type InboxNotification, type InboxRequest } from "@/lib/inbox";
+import { InboxList } from "./inbox-list";
 import { ReadButton } from "./read-button";
 
+type One<T> = T | T[] | null;
+const one = <T,>(v: One<T> | undefined): T | null => (Array.isArray(v) ? (v[0] ?? null) : (v ?? null));
+const many = <T,>(v: One<T>): T[] => (v == null ? [] : Array.isArray(v) ? v : [v]);
+
 type Inv = { id: string; number: number; created_at: string };
-type Msg = { id: string; type: string; body: string | null; created_at: string };
-type Row = {
-  id: string; type: string; title: string; read: boolean; created_at: string; quote_id: string | null;
-  quotes: { number: number; created_at: string; invoices: Inv | Inv[] | null; messages: Msg[]; requests: { title: string; clients: { name: string; email: string } | null } | null } | null;
+type ReqRow = {
+  id: string; title: string; status: string;
+  clients: One<{ name: string; email: string }>;
+  quotes: One<{ id: string; number: number; created_at: string; invoices: One<Inv> }>;
+};
+type NotificationRow = {
+  id: string; type: string; title: string; read: boolean; created_at: string; request_id: string | null; quote_id: string | null;
+  requests: One<ReqRow>;
+};
+type MessageRow = {
+  id: string; quote_id: string; type: string; body: string | null; read: boolean; created_at: string;
+  quotes: One<{ request_id: string | null; requests: One<ReqRow> }>;
 };
 
-const when = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
-const tone = (t: string) => (t === "quote_approved" ? "success" : t === "quote_rejected" ? "danger" : t === "revision_request" ? "warning" : "info");
-const kind = (t: string) => ({ question: "Vraag", quote_approved: "Goedgekeurd", quote_rejected: "Geweigerd", revision_request: "Aanpassing gevraagd" })[t] ?? t;
+const REQUEST = "requests(id, title, status, clients(name, email), quotes(id, number, created_at, invoices(id, number, created_at)))";
+
+const toRequest = (r: ReqRow | null): InboxRequest | null =>
+  r && {
+    id: r.id, title: r.title, status: r.status,
+    client: one(r.clients),
+    quotes: many(r.quotes).map((q) => ({ id: q.id, number: q.number, created_at: q.created_at, invoices: many(q.invoices) })),
+  };
 
 export default async function InboxPage() {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("notifications")
-    .select("id, type, title, read, created_at, quote_id, quotes(number, created_at, invoices(id, number, created_at), messages(id, type, body, created_at), requests(title, clients(name, email)))")
-    .order("created_at", { ascending: false })
-    .limit(100)
-    .overrideTypes<Row[]>();
-  const rows = data ?? [];
-  const unread = rows.filter((r) => !r.read).length;
+  const [notes, msgs] = await Promise.all([
+    supabase
+      .from("notifications")
+      .select(`id, type, title, read, created_at, request_id, quote_id, ${REQUEST}`)
+      .order("created_at", { ascending: false })
+      .limit(300)
+      .overrideTypes<NotificationRow[]>(),
+    supabase
+      .from("messages")
+      .select(`id, quote_id, type, body, read, created_at, quotes(request_id, ${REQUEST})`)
+      .order("created_at", { ascending: false })
+      .limit(300)
+      .overrideTypes<MessageRow[]>(),
+  ]);
+  const error = notes.error ?? msgs.error;
+
+  const notifications: InboxNotification[] = (notes.data ?? []).map((n) => ({
+    id: n.id, type: n.type, title: n.title, read: n.read, created_at: n.created_at, request_id: n.request_id, quote_id: n.quote_id,
+    request: toRequest(one(n.requests)),
+  }));
+  const messages: InboxMessage[] = (msgs.data ?? []).map((m) => {
+    const q = one(m.quotes);
+    return {
+      id: m.id, quote_id: m.quote_id, type: m.type, body: m.body, read: m.read, created_at: m.created_at,
+      request_id: q?.request_id ?? null, request: toRequest(one(q?.requests)),
+    };
+  });
+
+  const groups = groupInbox(notifications, messages);
+  const unread = groups.reduce((total, g) => total + g.unread, 0);
 
   return (
-    <div className={`${ui.page} ${ui.narrow}`}>
+    <div className={ui.page}>
       <PageHeader
         title="Inbox"
         description={`Vragen en meldingen van klanten. ${unread > 0 ? `${unread} ongelezen.` : "Alles gelezen."}`}
@@ -39,52 +76,8 @@ export default async function InboxPage() {
       />
 
       {error && <p className={ui.error} role="alert">De inbox kon niet geladen worden. Vernieuw de pagina om het opnieuw te proberen.</p>}
-      {!error && rows.length === 0 && <EmptyState title="Geen berichten" description="Zodra een klant een vraag stelt of reageert op een offerte, verschijnt dat hier." />}
-
-      {rows.length > 0 && (
-        <div className={ui.group}>
-          {rows.map((r) => {
-            const msgs = (r.quotes?.messages ?? []).filter((m) => (r.type === "question" ? m.type === "question" : m.type !== "question"));
-            const client = r.quotes?.requests?.clients;
-            const inv = r.quotes?.invoices;
-            const invoice = r.type === "quote_approved" ? (Array.isArray(inv) ? inv[0] : inv) : undefined;
-            return (
-              <article key={r.id} className={`${styles.item} ${r.read ? "" : styles.itemUnread}`}>
-                <div className={styles.top}>
-                  <div className={styles.who}>
-                    <div className={styles.titleRow}>
-                      {!r.read && <span className={styles.dot} role="img" aria-label="Ongelezen" />}
-                      <Badge size="sm" tone={tone(r.type)}>{kind(r.type)}</Badge>
-                      <h2 className={`${styles.title} ${r.read ? "" : styles.titleUnread}`}>{r.title}</h2>
-                    </div>
-                    <span className={styles.meta}>
-                      {client ? `${client.name} · ${client.email} · ` : ""}{when.format(new Date(r.created_at))}
-                    </span>
-                  </div>
-                  {!r.read && <ReadButton id={r.id} />}
-                </div>
-
-                {msgs.map((m) => (
-                  <p key={m.id} className={styles.msg}>
-                    {m.body ?? <em className={ui.muted}>Geen reden opgegeven.</em>}
-                  </p>
-                ))}
-
-                {r.quote_id && r.quotes && (
-                  <Link href={`/offertes/${r.quote_id}`} className={styles.link}>
-                    Open offerte {quoteNumber(r.quotes.number, r.quotes.created_at)}
-                  </Link>
-                )}
-                {invoice && (
-                  <Link href={`/facturen/${invoice.id}`} className={styles.link}>
-                    Open factuur {invoiceNumber(invoice.number, invoice.created_at)}
-                  </Link>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      )}
+      {!error && groups.length === 0 && <EmptyState title="Geen berichten" description="Zodra een klant een vraag stelt of reageert op een offerte, verschijnt dat hier." />}
+      {groups.length > 0 && <InboxList groups={groups} />}
     </div>
   );
 }

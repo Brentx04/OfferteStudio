@@ -6,3 +6,9 @@
 .name { font-size: var(--text-lg); font-weight: 500; margin: 0 0 var(--space-4); }
 .notes { margin: var(--space-4) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); color: var(--text-secondary); white-space: pre-wrap; }
 @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); } }
+.status { display: flex; flex-direction: column; gap: var(--space-1); min-width: 12rem; }
+@media (max-width: 600px) { .status { min-width: 0; width: 100%; } }
+.invRow { flex-wrap: wrap; }
+.invNumber { white-space: nowrap; overflow-wrap: normal; }
+.invEnd { flex-wrap: wrap; min-width: 0; margin-left: auto; }
+@media (max-width: 600px) { .invRow { flex-direction: column; align-items: flex-start; } .invEnd { margin-left: 0; width: 100%; justify-content: space-between; } }

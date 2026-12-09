@@ -29,6 +29,8 @@ export type FileDropzoneProps = {
   note?: string;
   /** Label while files hover over the target. */
   dropLabel?: string;
+  /** Replaces the English validation and failure copy. Unset keys keep the default. */
+  messages?: Partial<{ notAccepted: (name: string) => string; tooMany: (max: number) => string; tooLarge: (size: string) => string; failed: string; uploadFailed: string; someRejected: string; uploading: string; uploaded: string; retry: string; remove: string; uploadingAria: (name: string) => string; retryAria: (name: string) => string; removeAria: (name: string) => string; added: (count: number) => string; removed: (name: string) => string; uploadedAnnounce: (name: string) => string; failedAnnounce: (name: string, reason: string) => string; retrying: (name: string) => string; listLabel: string }>;
   /** Once the list holds this many files, the prompt folds to a slim bar so the list has room. A file dragged over brings the icon back. */
   compactAt?: number;
 };
@@ -114,7 +116,7 @@ function DrawnCheck({ reduce }: { reduce: boolean }) {
   </svg>;
 }
 
-type RowProps = { item: FileDropzoneItem; reduce: boolean; delay: number; fresh: boolean; canRetry: boolean; onRemove: () => void; onRetry: () => void; removeRef: (node: HTMLButtonElement | null) => void };
+type RowProps = { item: FileDropzoneItem; reduce: boolean; delay: number; fresh: boolean; canRetry: boolean; failedLabel: string; uploadFailedLabel: string; messages?: FileDropzoneProps["messages"]; onRemove: () => void; onRetry: () => void; removeRef: (node: HTMLButtonElement | null) => void };
 
 function Thumb({ item }: { item: FileDropzoneItem }) {
   const [broken, setBroken] = useState(false);
@@ -123,7 +125,10 @@ function Thumb({ item }: { item: FileDropzoneItem }) {
   return <span className={styles.thumb}><img src={item.preview} alt="" width={40} height={40} decoding="async" onError={() => setBroken(true)} /></span>;
 }
 
-function FileRow({ item, reduce, delay, fresh, canRetry, onRemove, onRetry, removeRef }: RowProps) {
+function FileRow({ item, reduce, delay, fresh, canRetry, failedLabel, uploadFailedLabel, messages, onRemove, onRetry, removeRef }: RowProps) {
+  const uploadingText = messages?.uploading ?? "Uploading";
+  const retryText = messages?.retry ?? "Retry";
+  const removeText = messages?.remove ?? "Remove";
   const { status } = item;
   const rowRef = useRef<HTMLDivElement>(null);
   // A failure shakes the row once: a file refused on arrival after it lands, an upload that fails at the moment it fails.
@@ -171,9 +176,9 @@ function FileRow({ item, reduce, delay, fresh, canRetry, onRemove, onRetry, remo
           <span>{formatFileSize(item.size)}</span>
           {phase && <><span className={styles.dot} aria-hidden="true">·</span><span className={styles.phase}><AnimatePresence mode="popLayout" initial={false}>
             <Swap key={phase} className={`${styles.state} ${phase === "uploaded" ? styles.uploaded : phase === "failed" ? styles.failed : ""}`} initial={reduce ? { opacity: 0 } : textIn} animate={shown} exit={reduce ? { opacity: 0, transition: fade } : textOut} transition={reduce ? fade : enter}>
-              {phase === "uploading" ? <span>Uploading <motion.span className={styles.percent}>{percent}</motion.span></span>
-                : phase === "uploaded" ? <><DrawnCheck reduce={reduce} /><span>Uploaded</span></>
-                : <><CircleAlert className={styles.stateIcon} size={14} strokeWidth={2.25} aria-hidden="true" /><span className={styles.reason} title={item.error}><span className={styles.srOnly}>Failed: </span>{item.error || "Upload failed"}</span></>}
+              {phase === "uploading" ? <span>{uploadingText} <motion.span className={styles.percent}>{percent}</motion.span></span>
+                : phase === "uploaded" ? <><DrawnCheck reduce={reduce} /><span>{messages?.uploaded ?? "Uploaded"}</span></>
+                : <><CircleAlert className={styles.stateIcon} size={14} strokeWidth={2.25} aria-hidden="true" /><span className={styles.reason} title={item.error}><span className={styles.srOnly}>{failedLabel}</span>{item.error || uploadFailedLabel}</span></>}
             </Swap>
           </AnimatePresence></span></>}
         </span>
@@ -181,7 +186,7 @@ function FileRow({ item, reduce, delay, fresh, canRetry, onRemove, onRetry, remo
         <AnimatePresence initial={false}>{phase === "uploading" && <motion.span key="bar" className={styles.barFrame} initial={reduce ? { opacity: 0 } : { height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }}
           exit={reduce ? { opacity: 0, transition: fade } : { height: 0, opacity: 0, transition: { height: { ...collapse, delay: .22 }, opacity: { ...exitFast, delay: .16 } } }}
           transition={reduce ? fade : { height: motionTokens.spring.smooth, opacity: enter }}>
-          <span className={styles.bar} role="progressbar" aria-label={`Uploading ${item.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamp(target))}><motion.span className={styles.barFill} style={{ x }} /></span>
+          <span className={styles.bar} role="progressbar" aria-label={messages?.uploadingAria ? messages.uploadingAria(item.name) : `Uploading ${item.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(clamp(target))}><motion.span className={styles.barFill} style={{ x }} /></span>
         </motion.span>}</AnimatePresence>
       </span>
       <span className={styles.actions}>
@@ -190,16 +195,18 @@ function FileRow({ item, reduce, delay, fresh, canRetry, onRemove, onRetry, remo
           exit={reduce ? { opacity: 0, transition: fade } : { width: 0, opacity: 0, transition: { width: collapse, opacity: { duration: motionTokens.duration.instant } } }}
           transition={reduce ? fade : { width: motionTokens.spring.smooth, opacity: enter }}>
           <motion.span className={styles.retryInner} initial={reduce ? false : { scale: .8, filter: `blur(${motionTokens.blur.subtle}px)` }} animate={{ scale: 1, filter: "blur(0px)" }} transition={reduce ? instant : motionTokens.spring.snappy}>
-            <button type="button" className={styles.retry} onClick={onRetry} aria-label={`Retry ${item.name}`} title="Retry"><RotateCw size={14} strokeWidth={2} aria-hidden="true" /><span className={styles.retryLabel}>Retry</span></button>
+            <button type="button" className={styles.retry} onClick={onRetry} aria-label={messages?.retryAria ? messages.retryAria(item.name) : `Retry ${item.name}`} title={retryText}><RotateCw size={14} strokeWidth={2} aria-hidden="true" /><span className={styles.retryLabel}>{retryText}</span></button>
           </motion.span>
         </motion.span>}</AnimatePresence>
-        <button ref={removeRef} type="button" className={styles.remove} onClick={onRemove} aria-label={`Remove ${item.name}`} title="Remove"><X size={16} strokeWidth={1.75} aria-hidden="true" /></button>
+        <button ref={removeRef} type="button" className={styles.remove} onClick={onRemove} aria-label={messages?.removeAria ? messages.removeAria(item.name) : `Remove ${item.name}`} title={removeText}><X size={16} strokeWidth={1.75} aria-hidden="true" /></button>
       </span>
     </motion.div>
   </motion.li>;
 }
 
-export function FileDropzone({ accept, multiple = true, maxFiles = 5, onFilesChange, label = "Add files", description = "Drop files here or choose from your device", defaultItems, onUpload, maxSize, listPlacement = "below", note, dropLabel, compactAt }: FileDropzoneProps) {
+export function FileDropzone({ accept, multiple = true, maxFiles = 5, onFilesChange, label = "Add files", description = "Drop files here or choose from your device", defaultItems, onUpload, maxSize, listPlacement = "below", note, dropLabel, messages, compactAt }: FileDropzoneProps) {
+  const failedLabel = messages?.failed ?? "Failed: ";
+  const uploadFailedLabel = messages?.uploadFailed ?? "Upload failed";
   const [items, setItems] = useState<FileDropzoneItem[]>(() => defaultItems ?? []);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
@@ -291,12 +298,12 @@ export function FileDropzone({ accept, multiple = true, maxFiles = 5, onFilesCha
     }).then(() => {
       if (controller.signal.aborted) return;
       patch(item.id, current => ({ ...current, status: "uploaded", progress: 100 }));
-      setAnnouncement(`${item.name} uploaded`);
+      setAnnouncement(messages?.uploadedAnnounce ? messages.uploadedAnnounce(item.name) : `${item.name} uploaded`);
     }, (reason: unknown) => {
       if (controller.signal.aborted) return;
-      const message = reason instanceof Error && reason.message ? reason.message : "Upload failed";
+      const message = reason instanceof Error && reason.message ? reason.message : uploadFailedLabel;
       patch(item.id, current => ({ ...current, status: "failed", error: message, retryable: true }));
-      setAnnouncement(`${item.name} failed. ${message}`);
+      setAnnouncement(messages?.failedAnnounce ? messages.failedAnnounce(item.name, message) : `${item.name} failed. ${message}`);
     }).finally(() => { if (controllers.current.get(item.id) === controller) controllers.current.delete(item.id); });
   }
 
@@ -313,11 +320,11 @@ export function FileDropzone({ accept, multiple = true, maxFiles = 5, onFilesCha
       const id = `${file.name}-${file.size}-${file.lastModified}-${nextId.current++}`;
       const preview = file.type.startsWith("image/") && typeof URL.createObjectURL === "function" ? URL.createObjectURL(file) : undefined;
       if (preview) ownedPreviews.current.set(id, preview);
-      return { id, name: file.name, size: file.size, file, preview, status: tooLarge ? "failed" : onUpload ? "uploading" : undefined, progress: 0, error: tooLarge ? `File is larger than ${formatFileSize(maxSize)}` : undefined, retryable: !tooLarge };
+      return { id, name: file.name, size: file.size, file, preview, status: tooLarge ? "failed" : onUpload ? "uploading" : undefined, progress: 0, error: tooLarge ? (messages?.tooLarge ? messages.tooLarge(formatFileSize(maxSize)) : `File is larger than ${formatFileSize(maxSize)}`) : undefined, retryable: !tooLarge };
     });
     const rejected = matching.length !== list.length;
     const overflow = fresh.length > added.length;
-    setError(rejected ? (list.length - matching.length === 1 && list.length === 1 ? `${list[0]!.name} is not an accepted file type.` : "Some files were not added because their type is not accepted.") : overflow ? `You can add up to ${maxFiles} ${maxFiles === 1 ? "file" : "files"}.` : "");
+    setError(rejected ? (list.length - matching.length === 1 && list.length === 1 ? (messages?.notAccepted ? messages.notAccepted(list[0]!.name) : `${list[0]!.name} is not an accepted file type.`) : (messages?.someRejected ?? "Some files were not added because their type is not accepted.")) : overflow ? (messages?.tooMany ? messages.tooMany(maxFiles) : `You can add up to ${maxFiles} ${maxFiles === 1 ? "file" : "files"}.`) : "");
     if (rejected || overflow) shakeZone();
     if (!added.length) return;
     if (!multiple) { controllers.current.forEach(controller => controller.abort()); controllers.current.clear(); }
@@ -327,7 +334,7 @@ export function FileDropzone({ accept, multiple = true, maxFiles = 5, onFilesCha
     setItems(current => multiple ? [...current, ...added] : added);
     onFilesChange?.(filesOf(next));
     const failed = added.filter(item => item.status === "failed");
-    setAnnouncement(`${added.length} ${added.length === 1 ? "file" : "files"} added.${failed.length ? ` ${failed.map(item => `${item.name}: ${item.error}`).join(". ")}.` : ""}`);
+    setAnnouncement(`${messages?.added ? messages.added(added.length) : `${added.length} ${added.length === 1 ? "file" : "files"} added`}.${failed.length ? ` ${failed.map(item => `${item.name}: ${item.error}`).join(". ")}.` : ""}`);
     added.filter(item => item.status === "uploading").forEach(startUpload);
   }
 
@@ -343,14 +350,14 @@ export function FileDropzone({ accept, multiple = true, maxFiles = 5, onFilesCha
     if (preview) { ownedPreviews.current.delete(target.id); window.setTimeout(() => URL.revokeObjectURL(preview), 600); }
     setItems(current => current.filter(item => item.id !== target.id));
     setError("");
-    setAnnouncement(`${target.name} removed`);
+    setAnnouncement(messages?.removed ? messages.removed(target.name) : `${target.name} removed`);
     if (target.file) onFilesChange?.(filesOf(next));
     requestAnimationFrame(() => (neighbor ? removeRefs.current.get(neighbor.id) : dropRef.current)?.focus());
   }
 
   // The retry button leaves with the failure, so focus moves to the row's remove button.
   function retryItem(item: FileDropzoneItem) {
-    setAnnouncement(`Retrying ${item.name}`);
+    setAnnouncement(messages?.retrying ? messages.retrying(item.name) : `Retrying ${item.name}`);
     startUpload(item);
     requestAnimationFrame(() => removeRefs.current.get(item.id)?.focus());
   }
@@ -400,9 +407,9 @@ export function FileDropzone({ accept, multiple = true, maxFiles = 5, onFilesCha
   const rowsInside = inside && items.length > 0;
 
   // The list's own padding opens with the first row, so the gap under the target never appears in one frame.
-  const list = <motion.ul className={styles.list} aria-label="Files" aria-hidden={items.length ? undefined : true} onKeyDown={moveFocus} initial={false}
+  const list = <motion.ul className={styles.list} aria-label={messages?.listLabel ?? "Files"} aria-hidden={items.length ? undefined : true} onKeyDown={moveFocus} initial={false}
     animate={{ paddingTop: items.length && !inside ? 4 : 0, paddingBottom: items.length && inside ? 12 : 0 }} transition={reduce ? instant : motionTokens.spring.smooth}>
-    <AnimatePresence initial={false}>{items.map((item, index) => <FileRow key={item.id} item={item} reduce={reduce} delay={reduce ? 0 : Math.min(Math.max(0, index - batchStart), 7) * motionTokens.stagger.item * 1.6} fresh={freshIds.has(item.id)} canRetry={!!onUpload}
+    <AnimatePresence initial={false}>{items.map((item, index) => <FileRow key={item.id} item={item} reduce={reduce} delay={reduce ? 0 : Math.min(Math.max(0, index - batchStart), 7) * motionTokens.stagger.item * 1.6} fresh={freshIds.has(item.id)} canRetry={!!onUpload} failedLabel={failedLabel} uploadFailedLabel={uploadFailedLabel} messages={messages}
       onRemove={() => removeItem(item)} onRetry={() => retryItem(item)} removeRef={node => { if (node) removeRefs.current.set(item.id, node); else removeRefs.current.delete(item.id); }} />)}</AnimatePresence>
   </motion.ul>;
 

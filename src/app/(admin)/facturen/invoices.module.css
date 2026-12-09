@@ -1,0 +1,14 @@
+.root { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.amount { font-variant-numeric: tabular-nums; }
+
+@media (max-width: 720px) {
+  .metrics { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Counts are dropped on phones so every status label fits. */
+@media (max-width: 600px) {
+  .count { display: none; }
+  .row { flex-wrap: wrap; }
+  .row .end { width: 100%; justify-content: space-between; }
+}

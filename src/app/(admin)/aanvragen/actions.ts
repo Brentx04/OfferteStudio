@@ -7,6 +7,10 @@ import { createClient } from "@/lib/supabase/server";
 export type ActionResult = { ok?: true; error?: string };
 
 export async function createRequest(formData: FormData): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Je bent niet ingelogd." };
+
   const s = (k: string) => String(formData.get(k) ?? "").trim();
   const name = s("client_name");
   const email = s("client_email").toLowerCase();
@@ -15,10 +19,9 @@ export async function createRequest(formData: FormData): Promise<ActionResult> {
   if (!/^\S+@\S+\.\S+$/.test(email)) return { error: "Dat e-mailadres lijkt niet te kloppen." };
   if (!title) return { error: "Geef de aanvraag een titel." };
 
-  const supabase = await createClient();
-
   // Reuse an existing client with the same e-mail address.
-  const { data: existing } = await supabase.from("clients").select("id").ilike("email", email).limit(1).maybeSingle();
+  const escaped = email.replace(/[\\%_]/g, "\\$&");
+  const { data: existing } = await supabase.from("clients").select("id").ilike("email", escaped).limit(1).maybeSingle();
   let clientId = existing?.id as string | undefined;
   if (!clientId) {
     const { data: created, error } = await supabase
@@ -51,6 +54,10 @@ export async function createRequest(formData: FormData): Promise<ActionResult> {
 // Creates an empty draft quote for a request and moves the card to "Offerte op te maken".
 export async function createQuote(requestId: string) {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Je bent niet ingelogd.");
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) throw new Error("Offerte aanmaken is mislukt.");
+
   const { data: settings } = await supabase
     .from("company_settings")
     .select("default_vat_rate, quote_validity_days")
@@ -70,7 +77,8 @@ export async function createQuote(requestId: string) {
     .single();
   if (error || !quote) throw new Error("Offerte aanmaken is mislukt.");
 
-  await supabase.from("requests").update({ status: "offerte_op_te_maken" }).eq("id", requestId);
+  const { error: statusError } = await supabase.from("requests").update({ status: "offerte_op_te_maken" }).eq("id", requestId);
+  if (statusError) throw new Error("Offerte aanmaken is mislukt.");
 
   revalidatePath("/aanvragen");
   redirect(`/offertes/${quote.id}`);

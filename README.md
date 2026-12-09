@@ -79,6 +79,7 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 5. Open the client link `/q/[token]` in a private window and approve the quote.
 6. View the invoice at `/q/[token]/factuur` and in the admin at `/facturen/[id]`. Without Resend the invoice stays unsent until you send it from `/facturen/[id]`.
 7. Create a second quote and test the other client actions: ask a question, and reject with a request for an adjusted quote.
-8. Check `/inbox` for the question and the request, and `/pipeline` to see the cards move between columns.
+8. Check `/inbox` for the question and the request, grouped under their request, and `/pipeline` to see the cards move between columns.
+9. Try the list tools: on `/pipeline` tick a few cards and move them with the bar at the bottom; on `/aanvragen` search and filter by status, or change a status on the detail page; on `/componenten`, `/facturen` and `/inbox` use the search field and filters.
 
 The seed adds fictional company settings, components with atoms, clients and a few requests. The new-request form also takes the client details directly.

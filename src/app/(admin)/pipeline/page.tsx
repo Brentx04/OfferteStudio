@@ -37,7 +37,7 @@ export default async function PipelinePage() {
     <div className={ui.page}>
       <PageHeader
         title="Pipeline"
-        description="Sleep een aanvraag naar een andere kolom om de stand bij te werken. Met het toetsenbord: spatie om op te pakken, pijltjes om te verplaatsen."
+        description="Sleep een aanvraag naar een andere kolom, of selecteer er meerdere en verplaats ze in één keer."
       />
       {error && <p className={ui.error} role="alert">De pipeline kon niet geladen worden. Vernieuw de pagina om het opnieuw te proberen.</p>}
       {!error && cards.length === 0 ? (

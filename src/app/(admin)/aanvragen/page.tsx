@@ -1,22 +1,34 @@
-import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { RequestStatusBadge } from "@/components/ui/status-badge";
 import ui from "@/components/ui/ui.module.css";
+import { quoteNumber } from "@/lib/money";
 import { NewRequestDialog } from "./new-request-dialog";
+import { RequestList, type RequestRow } from "./request-list";
 
-type Row = { id: string; title: string; status: string; created_at: string; clients: { name: string; email: string } | null };
+type Row = {
+  id: string; title: string; status: string; created_at: string;
+  clients: { name: string; email: string } | null;
+  quotes: { number: number; created_at: string }[];
+};
 
 export default async function RequestsPage() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("requests")
-    .select("id, title, status, created_at, clients(name, email)")
+    .select("id, title, status, created_at, clients(name, email), quotes(number, created_at)")
     .order("created_at", { ascending: false })
     .overrideTypes<Row[]>();
-  const rows = data ?? [];
+  const rows: RequestRow[] = (data ?? []).map((r) => ({
+    id: r.id,
+    title: r.title,
+    status: r.status,
+    createdAt: r.created_at,
+    clientName: r.clients?.name ?? "",
+    clientEmail: r.clients?.email ?? "",
+    quotes: [...r.quotes].sort((a, b) => a.number - b.number).map((q) => quoteNumber(q.number, q.created_at)),
+  }));
 
   return (
     <div className={ui.page}>
@@ -32,22 +44,9 @@ export default async function RequestsPage() {
       )}
 
       {rows.length > 0 && (
-        <div className={ui.group}>
-          {rows.map((r) => (
-            <Link key={r.id} href={`/aanvragen/${r.id}`} className={ui.rowLink}>
-              <div className={ui.rowMain}>
-                <span className={ui.rowTitle}>{r.title}</span>
-                <span className={ui.rowMeta}>
-                  {r.clients?.name} · {r.clients?.email}
-                </span>
-              </div>
-              <div className={ui.rowEnd}>
-                <RequestStatusBadge status={r.status} />
-                <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
-              </div>
-            </Link>
-          ))}
-        </div>
+        <Suspense>
+          <RequestList rows={rows} />
+        </Suspense>
       )}
     </div>
   );

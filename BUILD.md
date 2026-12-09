@@ -65,6 +65,18 @@ Behaviour:
 - Drag and drop between columns, with order persisted per column.
 - Automatic moves: sending a quote moves the card to *Offerte verstuurd*. Approve moves to *Goedgekeurd*. Reject and confirm moves to *Afgekeurd*. A revision request moves to *Te contacteren* (plus an admin notification).
 - Card shows client, quote number, total, age.
+- Multi-select: each card and each column head has a checkbox (shift-click selects a range, Esc clears). A bulk bar moves the selected cards to any column in one go; they land at the bottom of that column. Server action `moveRequests(ids, status)` in `src/app/(admin)/pipeline/actions.ts` (max 200 ids, UUID-validated, returns the positions of the ids that succeeded so a partial failure never leaves the board out of sync).
+- Search on client, title and quote number. While a search is active, dragging is paused (positions computed from a filtered column would be wrong); moving then works through the selection.
+- The same bulk move and a manual status select are available on `/aanvragen` and `/aanvragen/[id]`, so the status can be changed without dragging.
+
+## 4b. Lists, search and inbox
+
+- Every list page uses one toolbar (`src/components/ui/list-toolbar.tsx`): search field first, filters next to it, a live result count under it. Search is client-side on the already loaded rows (`src/lib/search.ts`, accent- and case-insensitive, every word must match).
+- Filters that are worth sharing live in the URL: `/aanvragen?q=&status=` and `/facturen?q=&status=&sort=`. They are written with `history.replaceState`, so typing never triggers a server request.
+- `/aanvragen`: search (title, client, e-mail, quote number), status filter with counts, multi-select with bulk status change.
+- `/componenten`: search (name, description, category, atom name, SKU) and a category filter.
+- `/facturen`: totals on top (outstanding, paid, count), search, status filter (created, sent, paid) and sort (date, amount).
+- `/inbox`: grouped per request (`src/lib/inbox.ts`). Each notification is paired with its message (same quote, same type, created within seconds), so a question or rejection reason shows once, in time order, under its request. Search, an "Ongelezen" filter and a "Markeer als gelezen" per request (`markRequestRead`).
 
 ## 5. Quote flow
 
@@ -127,7 +139,8 @@ Setup order:
 - The accent colour is a hex value in `company_settings.accent_color`. `accentCss()` turns it into CSS variables (`--accent`, `--accent-strong`, `--accent-subtle`, `--accent-foreground` and control variables, light and dark) that override the Arc accent preset set with `data-accent` on `<html>`. The text colour on the accent is picked by WCAG contrast. Final branding is a data change, not a code change.
 - The logo is stored as a data URL in `company_settings.logo_url`, maximum 200 kB (PNG, JPG, WebP or SVG). A storage bucket would need a schema change, so that is left for phase 2. In e-mails the logo only shows when `logo_url` is an `https` URL, because mail clients block data URLs.
 - Fallback logo component: `src/components/brand/logo.tsx` (red square, "Electro" over "Technics" in black).
-- Copy rules from Arc: sentence case, verbs on buttons, no em dashes, no decorative gradients.
+- Copy rules from Arc: sentence case, verbs on buttons, no em dashes, no decorative gradients. Admin copy uses "je", client-facing copy uses "u".
+- Small additive Arc edits (no visual change for other callers): `SearchField` clear button label in Dutch, `MetricCard` passes `prefix`, `decimals` and `locale` to its counter, and `FileDropzone` takes an optional `messages` prop so every string (errors, buttons, screen-reader announcements) can be Dutch.
 - Installed free items: button, input, textarea, select, combobox, money-input, number-field, dialog, drawer, tabs, switch, toast-stack, badge, card, avatar, empty-state, skeleton, alert, dropdown-menu, tooltip, popover, scroll-area, stepper, segmented-control, sortable-data-table, filter-toolbar, inline-edit, date-picker (+ calendar), user-menu, search-field, breadcrumb, reorderable-list, checkbox, metric-card, timeline, file-dropzone, animated-counter.
 
 ## 9. App structure
@@ -137,36 +150,38 @@ Routes as built. They are Dutch, which deviates from the English proposal (`/ins
 ```
 src/app
   /(admin)                         requires login (see src/proxy.ts)
-    /pipeline                      kanban, 9 columns
-    /aanvragen                     requests list
-    /aanvragen/[id]                request detail, make a quote
-    /componenten                   inventory: create, edit, delete components with atoms
+    /pipeline                      kanban, 9 columns, multi-select and bulk move, search
+    /aanvragen                     requests list: search, status filter, bulk status change
+    /aanvragen/[id]                request detail, status select, make a quote
+    /componenten                   inventory: search, category filter, create, edit, delete
     /offertes/[id]                 quote builder with live document editor
     /offertes/[id]/voorbeeld       A4 preview, print to PDF
-    /facturen                      invoices list
+    /facturen                      invoices: totals, search, status filter, sort
     /facturen/[id]                 invoice detail, edit texts and due date, send, mark paid
     /facturen/[id]/voorbeeld       A4 invoice preview, print to PDF
-    /inbox                         questions, revision requests and notifications
-    /instellingen                  company settings, branding, logo
+    /inbox                         grouped per request: questions, revisions, notifications
+    /instellingen                  company settings, branding, logo, live header preview
   /q/[token]                       public client quote page
   /q/[token]/factuur               public client invoice page
   /login                           admin login
 src/lib
   /supabase                        clients (server, browser, admin)
   company.ts, document.ts, money.ts, pipeline.ts, quote-data.ts, invoice-data.ts
+  search.ts, inbox.ts              client-side search, inbox grouping
   email.ts, invoice-email.ts       Resend wrapper and e-mail templates
 src/components
   /arc                             installed Arc UI items
   /document/quote-document.tsx     shared quote and invoice renderer
-  /brand, /ui                      logo and shared UI parts
+  /brand, /ui                      logo and shared UI parts (list-toolbar, bulk-move-bar, button-link)
 supabase
   /migrations                      schema, RLS, grants
   seed.sql                         test data
+  seed-demo.mjs                    optional demo data for every screen
 ```
 
 There are no `/api` route handlers. Everything the proposal listed under `/api` (send quote, approve, question, reject, revision) is a server action (`send-actions.ts` and `actions.ts` next to the pages). The public page uses the service-role client inside those actions after validating the token; the browser never touches the tables. (`src/proxy.ts` still lists `/api/q/` as public, a leftover that matches nothing.)
 
-Admin access: a single admin user in Supabase Auth, enforced by `src/proxy.ts` (redirect to `/login`) and by `getUser()` checks in the admin server actions.
+Admin access: a single admin user in Supabase Auth, enforced by `src/proxy.ts` (redirect to `/login`) and by a `getUser()` check at the start of every admin server action.
 
 ## 10. Milestones
 
@@ -201,6 +216,7 @@ Dates other than the briefing's are my proposal and can move.
 - Storage bucket for the logo instead of a data URL in `logo_url` (schema change).
 - Transactional RPC for editing components, replacing the compensation in code (migration).
 - Rate limit on client questions on the public page.
+- Bulk moves read the target column's highest position and then write, so two moves into the same column at the same moment can share positions. Fine for one admin; a single SQL statement would fix it.
 - Real HTTP 404 status for `/q/[token]` with an invalid token. It now returns 200 with a not-found page because of streaming.
 - Public sign-up in Supabase must stay disabled. RLS gives every signed-in user full access, so an open sign-up would hand out admin rights.
 

@@ -16,6 +16,13 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 const FALLBACK_ACCENT = "#ef4444";
 const MAX_LOGO = 200 * 1024;
 
+// Readable text on a user-chosen accent: dark ink on light colours, white on dark ones.
+function onAccent(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.6 ? "#111111" : "#ffffff";
+}
+
 export function SettingsForm({ company }: { company: Company }) {
   const [state, setState] = useState<{ error?: string; saved?: boolean }>({});
   const [pending, start] = useTransition();
@@ -27,8 +34,23 @@ export function SettingsForm({ company }: { company: Company }) {
   const readId = useRef(0);
   const [dropKey, setDropKey] = useState(0);
   const { toast } = useToastStack();
+  const [address, setAddress] = useState(company.address ?? "");
+  const [postal, setPostal] = useState(company.postal_code ?? "");
+  const [city, setCity] = useState(company.city ?? "");
+  const [vat, setVat] = useState(company.vat_number ?? "");
+  const [email, setEmail] = useState(company.email ?? "");
+  const [phone, setPhone] = useState(company.phone ?? "");
+  const [validity, setValidity] = useState(String(company.quote_validity_days));
   const accentValid = HEX.test(accent);
   const shownAccent = accentValid ? accent : FALLBACK_ACCENT;
+  const cityLine = [postal.trim(), city.trim()].filter(Boolean).join(" ");
+  const lines = [
+    address.trim(),
+    cityLine,
+    vat.trim() && `BTW ${vat.trim()}`,
+    email.trim(),
+    phone.trim(),
+  ].filter(Boolean) as string[];
 
   function readLogo(files: File[]) {
     // Any new selection invalidates a read that is still running.
@@ -77,29 +99,54 @@ export function SettingsForm({ company }: { company: Company }) {
         <div className={styles.main}>
           <fieldset className={styles.fieldset}>
             <legend className={styles.legend}>Bedrijfsgegevens</legend>
+            <p className={styles.hint}>Staan in de kop en voet van elke offerte en factuur.</p>
             <Input label="Bedrijfsnaam" name="name" autoComplete="organization" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
-            <Input label="Adres" name="address" autoComplete="street-address" defaultValue={company.address ?? ""} />
+            <Input label="Adres" name="address" autoComplete="street-address" value={address} onChange={(e) => setAddress(e.target.value)} />
             <div className={ui.formGrid}>
-              <Input label="Postcode" name="postal_code" autoComplete="postal-code" defaultValue={company.postal_code ?? ""} />
-              <Input label="Gemeente" name="city" autoComplete="address-level2" defaultValue={company.city ?? ""} />
+              <Input label="Postcode" name="postal_code" autoComplete="postal-code" value={postal} onChange={(e) => setPostal(e.target.value)} />
+              <Input label="Gemeente" name="city" autoComplete="address-level2" value={city} onChange={(e) => setCity(e.target.value)} />
             </div>
-            <Input label="BTW-nummer" name="vat_number" autoComplete="off" spellCheck={false} defaultValue={company.vat_number ?? ""} />
+            <Input label="BTW-nummer" name="vat_number" autoComplete="off" spellCheck={false} value={vat} onChange={(e) => setVat(e.target.value)} />
             <div className={ui.formGrid}>
-              <Input label="E-mail" name="email" autoComplete="email" type="email" defaultValue={company.email ?? ""} />
-              <Input label="Telefoon" name="phone" autoComplete="tel" type="tel" defaultValue={company.phone ?? ""} />
+              <Input label="E-mail" name="email" autoComplete="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Input label="Telefoon" name="phone" autoComplete="tel" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
             </div>
           </fieldset>
 
           <fieldset className={styles.fieldset}>
             <legend className={styles.legend}>Huisstijl</legend>
+            <p className={styles.hint}>Je logo en accentkleur in de app, op documenten en in e-mails.</p>
             <FileDropzone
               key={dropKey}
               label="Logo"
-              description="PNG, JPG, WebP of SVG, maximaal 200 kB."
+              description="Sleep je logo hierheen of kies een bestand op je apparaat."
+              note="PNG, JPG, WebP of SVG, maximaal 200 kB."
+              dropLabel="Laat los om het logo toe te voegen"
               accept="image/png,image/jpeg,image/webp,image/svg+xml"
               multiple={false}
               maxFiles={1}
-              maxSize={200 * 1024}
+              maxSize={MAX_LOGO}
+              messages={{
+                notAccepted: (n) => `${n} is geen PNG, JPG, WebP of SVG.`,
+                tooMany: () => "Kies één logo.",
+                tooLarge: (size) => `Het logo is groter dan ${size}.`,
+                failed: "Mislukt: ",
+                uploadFailed: "Uploaden is mislukt",
+                someRejected: "Niet alle bestanden zijn toegevoegd.",
+                uploading: "Bezig met uploaden",
+                uploaded: "Toegevoegd",
+                retry: "Opnieuw proberen",
+                remove: "Verwijderen",
+                uploadingAria: (n) => `${n} wordt geüpload`,
+                retryAria: (n) => `${n} opnieuw proberen`,
+                removeAria: (n) => `${n} verwijderen`,
+                added: (count) => (count === 1 ? "1 bestand toegevoegd" : `${count} bestanden toegevoegd`),
+                listLabel: "Bestanden",
+                removed: (n) => `${n} verwijderd`,
+                uploadedAnnounce: (n) => `${n} toegevoegd`,
+                failedAnnounce: (n, reason) => `${n} mislukt. ${reason}`,
+                retrying: (n) => `${n} wordt opnieuw geprobeerd`,
+              }}
               onFilesChange={readLogo}
             />
             {logoError && <p role="alert" className={ui.error}>{logoError}</p>}
@@ -126,7 +173,7 @@ export function SettingsForm({ company }: { company: Company }) {
               <Input
                 label="Accentkleur"
                 name="accent_color"
-                description="Hexcode, bijvoorbeeld #ef4444. Wordt gebruikt in de app, op documenten en in e-mails."
+                description="Hexcode, bijvoorbeeld #ef4444."
                 value={accent}
                 error={accentValid ? undefined : "Accentkleur moet een hexcode zijn zoals #ef4444."}
                 onChange={(e) => setAccent(e.target.value.trim())}
@@ -134,15 +181,24 @@ export function SettingsForm({ company }: { company: Company }) {
                 spellCheck={false}
                 autoComplete="off"
               />
-              <span className={styles.swatch} style={{ background: shownAccent }} aria-hidden="true" />
+              <span className={styles.swatch} style={{ background: shownAccent }}>
+                <input
+                  type="color"
+                  className={styles.swatchInput}
+                  aria-label="Kies accentkleur"
+                  value={accentValid ? accent.toLowerCase() : FALLBACK_ACCENT}
+                  onChange={(e) => setAccent(e.target.value)}
+                />
+              </span>
             </div>
           </fieldset>
 
           <fieldset className={styles.fieldset}>
             <legend className={styles.legend}>Offertes</legend>
+            <p className={styles.hint}>Standaardwaarden voor nieuwe offertes. Bestaande offertes veranderen niet.</p>
             <div className={ui.formGrid}>
-              <Input label="Standaard btw-percentage" name="default_vat_rate" type="number" min="0" max="100" step="0.01" defaultValue={company.default_vat_rate} />
-              <Input label="Geldigheid offerte in dagen" name="quote_validity_days" type="number" min="1" max="365" step="1" defaultValue={company.quote_validity_days} />
+              <Input label="Standaard btw-percentage" name="default_vat_rate" type="number" min="0" max="100" step="0.01" description="Percentage, bijvoorbeeld 21" defaultValue={company.default_vat_rate} />
+              <Input label="Geldigheid offerte in dagen" name="quote_validity_days" type="number" min="1" max="365" step="1" description="Aantal dagen" value={validity} onChange={(e) => setValidity(e.target.value)} />
             </div>
           </fieldset>
 
@@ -159,10 +215,25 @@ export function SettingsForm({ company }: { company: Company }) {
 
         <aside className={styles.side} aria-label="Voorbeeld">
           <div className={styles.preview}>
-            <p className={styles.previewTitle}>Voorbeeld</p>
-            <div className={styles.previewBody}>
+            <div className={styles.previewHead}>
+              <p className={styles.previewTitle}>Voorbeeld</p>
+              <p className={styles.previewCaption}>Zo ziet de kop van je offertes en e-mails eruit.</p>
+            </div>
+            <div className={styles.doc}>
               <Logo size={34} name={name || "Bedrijfsnaam"} logoUrl={logo || null} accent={shownAccent} />
-              <span className={styles.swatch} style={{ background: shownAccent }} aria-hidden="true" />
+              {lines.length > 0 && (
+                <p className={styles.docLines}>
+                  {lines.map((l, i) => <span key={`${i}-${l}`}>{l}</span>)}
+                </p>
+              )}
+              <hr className={styles.docRule} style={{ background: shownAccent }} />
+              <div className={styles.docTitle}>
+                <span className={styles.docName}>Offerte</span>
+                <span className={styles.docMeta}>Geldig {validity || "0"} dagen</span>
+              </div>
+              <span className={styles.pill} style={{ background: shownAccent, color: onAccent(shownAccent) }} aria-hidden="true">
+                Offerte goedkeuren
+              </span>
             </div>
           </div>
         </aside>

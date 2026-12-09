@@ -1,7 +1,7 @@
 .wrap { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .error { margin: 0; color: var(--danger); font-size: var(--text-sm); }
 /* The board scrolls sideways inside its own container, the page never does. */
-.scroller { display: flex; align-items: flex-start; gap: var(--space-4); overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: var(--space-4); scroll-snap-type: x proximity; }
+.scroller { display: flex; align-items: flex-start; gap: var(--space-4); overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: var(--space-4); scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
 .column { flex: 0 0 296px; scroll-snap-align: start; background: var(--surface-muted); border: 1px solid transparent; border-radius: var(--radius-panel); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); transition: border-color var(--duration-fast) var(--ease-standard); }
 .columnOver { border-color: var(--accent); }
 .columnHead { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-1) 0; }
@@ -18,10 +18,17 @@
 .cardTitle { font-weight: 500; line-height: var(--leading-body); overflow-wrap: anywhere; }
 .cardTitle:hover { color: var(--accent-strong); text-decoration: underline; text-underline-offset: 3px; }
 .client { color: var(--text-secondary); font-size: var(--text-sm); overflow-wrap: anywhere; }
-.quoteRow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--border-subtle); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.quoteRow { display: flex; flex-wrap: wrap; row-gap: var(--space-2); align-items: center; justify-content: space-between; gap: var(--space-2); margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--border-subtle); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .quoteInfo { display: flex; flex-direction: column; min-width: 0; }
 .total { font-weight: 500; }
-.quoteNr { color: var(--text-secondary); font-size: var(--text-xs); }
+.quoteNr { color: var(--text-secondary); font-size: var(--text-xs); white-space: nowrap; }
 .noQuote { color: var(--text-muted); }
 .age { color: var(--text-muted); font-size: var(--text-xs); min-height: var(--space-4); }
-@media (max-width: 640px) { .column { flex-basis: 82vw; } }
+@media (max-width: 640px) { .column { flex-basis: 82vw; } .columnNoHit { display: none; } }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.hint { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); }
+.pick { display: inline-flex; flex: none; cursor: default; }
+.cardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
+.cardTop .cardTitle { flex: 1; min-width: 0; }
+.cardSelected { border-color: var(--accent); background: var(--accent-subtle); }
+.cardStill { cursor: default; }
