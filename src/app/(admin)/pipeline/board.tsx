@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   DndContext,
@@ -48,7 +48,7 @@ const group = (cards: BoardCard[]): Columns => {
 };
 
 export function Board({ cards }: { cards: BoardCard[] }) {
-  const byId = useRef(Object.fromEntries(cards.map((c) => [c.id, c])));
+  const byId = useMemo(() => Object.fromEntries(cards.map((c) => [c.id, c])), [cards]);
   const positions = useRef(Object.fromEntries(cards.map((c) => [c.id, c.position])));
   const [cols, setCols] = useState<Columns>(() => group(cards));
   const snapshot = useRef<Columns>(cols);
@@ -121,7 +121,7 @@ export function Board({ cards }: { cards: BoardCard[] }) {
     }
   }
 
-  const active = activeId ? byId.current[activeId] : null;
+  const active = activeId ? byId[activeId] : null;
 
   return (
     <div className={styles.wrap}>
@@ -137,7 +137,7 @@ export function Board({ cards }: { cards: BoardCard[] }) {
       >
         <div className={styles.scroller} role="region" aria-label="Pipeline" tabIndex={0}>
           {PIPELINE.map((p) => (
-            <Column key={p.status} status={p.status} label={p.label} ids={cols[p.status]} byId={byId.current} />
+            <Column key={p.status} status={p.status} label={p.label} ids={cols[p.status]} byId={byId} />
           ))}
         </div>
         <DragOverlay>{active ? <CardView card={active} overlay /> : null}</DragOverlay>

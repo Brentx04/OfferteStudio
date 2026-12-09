@@ -9,6 +9,7 @@ const FIRST_HEADER = 84; // logo, addresses, title block
 const NEXT_HEADER = 20;
 const TABLE_HEAD = 9;
 const TOTALS = 34;
+export const INVOICE_EXTRA_END = 34; // payment box under the totals of an invoice
 
 export type DocLine = {
   id: string;
@@ -16,6 +17,7 @@ export type DocLine = {
   quantity: number | string;
   unit_price: number | string;
   atoms_snapshot: { name: string; quantity: number | string }[];
+  note?: string | null;
 };
 
 const textLines = (s: string | null | undefined, perLine: number) =>
@@ -24,13 +26,13 @@ const textLines = (s: string | null | undefined, perLine: number) =>
 export const atomsText = (l: DocLine) =>
   l.atoms_snapshot.map((a) => a.name + (Number(a.quantity) !== 1 ? ` (${Number(a.quantity)}×)` : "")).join(" · ");
 
-const lineHeight = (l: DocLine) => 10 + textLines(atomsText(l), 105) * 4.2;
+const lineHeight = (l: DocLine) => 10 + textLines(l.note ?? atomsText(l), 105) * 4.2;
 
 export type DocPage = { lines: DocLine[]; first: boolean; last: boolean };
 
-export function paginate(lines: DocLine[], intro: string | null, terms: string | null): DocPage[] {
+export function paginate(lines: DocLine[], intro: string | null, terms: string | null, extraEnd = 0): DocPage[] {
   const introH = textLines(intro, 95) * 5 + (intro ? 6 : 0);
-  const endH = TOTALS + (terms ? 10 + textLines(terms, 105) * 4.4 : 0);
+  const endH = TOTALS + extraEnd + (terms ? 10 + textLines(terms, 105) * 4.4 : 0);
 
   const pages: DocPage[] = [];
   let cur: DocLine[] = [];

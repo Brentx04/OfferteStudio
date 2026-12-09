@@ -10,35 +10,48 @@ export type SendResult = { ok: boolean; skipped?: boolean; error?: string };
 
 // Sends through Resend. Without RESEND_API_KEY nothing is sent and the caller is told,
 // so the app keeps working in development before the Resend domain exists.
-export async function sendEmail(opts: { to: string; subject: string; html: string }): Promise<SendResult> {
+export async function sendEmail(opts: { to: string; subject: string; html: string; fromName?: string; idempotencyKey?: string }): Promise<SendResult> {
   const key = process.env.RESEND_API_KEY;
   if (!key) {
     console.warn(`[email] RESEND_API_KEY not set, skipped "${opts.subject}"`);
     return { ok: false, skipped: true };
   }
   const resend = new Resend(key);
-  const { error } = await resend.emails.send({
-    from: process.env.EMAIL_FROM ?? "Electro Technics <onboarding@resend.dev>",
+  const { error } = await resend.emails.send(
+    {
+    from: process.env.EMAIL_FROM ?? `${opts.fromName ?? "Offertestudio"} <onboarding@resend.dev>`,
     to: opts.to,
     subject: opts.subject,
     html: opts.html,
-  });
+    },
+    opts.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : undefined,
+  );
   return error ? { ok: false, error: error.message } : { ok: true };
 }
 
-type Company = { name: string; accent_color: string; address?: string | null; vat_number?: string | null };
+type Company = { name: string; accent_color: string; address?: string | null; logo_url?: string | null; vat_number?: string | null };
+
+// Mail clients block data URLs, so only an https logo is shown as an image.
+function header(company: Company, accent: string) {
+  if (company.logo_url?.startsWith("https://")) {
+    return `<img src="${esc(company.logo_url)}" height="36" alt="${esc(company.name)}" style="height:36px;width:auto;border:0;display:block">`;
+  }
+  const [first, ...rest] = company.name.trim().split(/\s+/);
+  const label = esc(first ?? "") + (rest.length ? "<br>" + esc(rest.join(" ")) : "");
+  return `<table cellpadding="0" cellspacing="0"><tr>
+<td style="width:36px;height:36px;background:${esc(accent)}"></td>
+<td style="padding-left:10px;font-weight:600;font-size:15px;line-height:1.1">${label}</td>
+</tr></table>`;
+}
 
 // One simple, inline-styled layout (email clients ignore most CSS), in the house style.
 export function emailHtml(company: Company, body: string, button?: { label: string; href: string }) {
   const accent = company.accent_color || "#ef4444";
-  return `<!doctype html><html><body style="margin:0;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#16181d">
+  return `<!doctype html><html lang="nl-BE"><body style="margin:0;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif;color:#16181d">
 <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:24px 0"><tr><td align="center">
 <table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;padding:32px">
 <tr><td>
-<table cellpadding="0" cellspacing="0"><tr>
-<td style="width:36px;height:36px;background:${esc(accent)}"></td>
-<td style="padding-left:10px;font-weight:600;font-size:15px;line-height:1.1">Electro<br>Technics</td>
-</tr></table>
+${header(company, accent)}
 <div style="margin-top:28px;font-size:15px;line-height:1.55">${body}</div>
 ${
   button

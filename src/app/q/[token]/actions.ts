@@ -1,7 +1,10 @@
 "use server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { emailHtml, esc, sendEmail } from "@/lib/email";
+import { appUrl, emailHtml, esc, sendEmail } from "@/lib/email";
+import { getCompany } from "@/lib/company";
+import { loadInvoiceDocument } from "@/lib/invoice-data";
+import { invoiceEmail } from "@/lib/invoice-email";
 import { quoteNumber, quoteTotals, round2 } from "@/lib/money";
 
 export type ClientActionResult = { ok?: true; error?: string };
@@ -9,15 +12,19 @@ export type ClientActionResult = { ok?: true; error?: string };
 // The public token is the only credential here, so every action re-checks the quote's state in the
 // database and only moves it forward from "sent". Double clicks and replays cannot act twice.
 
+// A public_token is two uuids without dashes: 64 lowercase hex characters.
+const TOKEN = /^[a-f0-9]{64}$/;
+
 async function load(token: string) {
   const supabase = createAdminClient();
-  const [{ data: quote }, { data: company }] = await Promise.all([
+  if (!TOKEN.test(token)) return { supabase, quote: null, company: await getCompany() };
+  const [{ data: quote }, company] = await Promise.all([
     supabase
       .from("quotes")
       .select("id, number, status, vat_rate, created_at, request_id, requests(title, clients(name, email)), quote_lines(quantity, unit_price)")
       .eq("public_token", token)
       .maybeSingle(),
-    supabase.from("company_settings").select("name, accent_color, address, vat_number, email").maybeSingle(),
+    getCompany(),
   ]);
   return { supabase, quote, company };
 }
@@ -25,8 +32,6 @@ async function load(token: string) {
 type Loaded = Awaited<ReturnType<typeof load>>;
 const clientOf = (q: NonNullable<Loaded["quote"]>) =>
   (q.requests as unknown as { title: string; clients: { name: string; email: string } | null } | null) ?? null;
-
-const fallbackCompany = { name: "Electro Technics", accent_color: "#ef4444" };
 
 export async function approveQuote(token: string): Promise<ClientActionResult> {
   const { supabase, quote, company } = await load(token);
@@ -46,7 +51,7 @@ export async function approveQuote(token: string): Promise<ClientActionResult> {
   // 10% invoice. One per quote (unique quote_id), so it can never be created twice.
   const totals = quoteTotals(quote.quote_lines, quote.vat_rate);
   const amount = round2(totals.excl * 0.1);
-  const { data: invoice } = await supabase
+  const { data: invoice, error: invoiceError } = await supabase
     .from("invoices")
     .upsert(
       { quote_id: quote.id, percentage: 10, amount_excl_vat: amount, vat_rate: quote.vat_rate },
@@ -54,6 +59,7 @@ export async function approveQuote(token: string): Promise<ClientActionResult> {
     )
     .select("id, number")
     .maybeSingle();
+  if (invoiceError) console.error("[approve] invoice upsert failed", invoiceError);
 
   await supabase.from("notifications").insert({
     type: "quote_approved",
@@ -64,24 +70,30 @@ export async function approveQuote(token: string): Promise<ClientActionResult> {
 
   const info = clientOf(quote);
   if (invoice && info?.clients?.email) {
-    const vat = round2((amount * Number(quote.vat_rate)) / 100);
-    const eur = new Intl.NumberFormat("nl-BE", { style: "currency", currency: "EUR" });
-    const res = await sendEmail({
-      to: info.clients.email,
-      subject: `Factuur voorschot 10% bij offerte ${quoteNumber(quote.number, quote.created_at)}`,
-      html: emailHtml(
-        company ?? fallbackCompany,
-        `<p>Beste ${esc(info.clients.name)},</p>
-<p>Bedankt voor uw goedkeuring. Hieronder vindt u de factuur voor het voorschot van 10% van het totaalbedrag.</p>
-<table cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:14px">
-<tr><td>Factuurnummer</td><td align="right">FAC-${new Date().getFullYear()}-${String(invoice.number).padStart(4, "0")}</td></tr>
-<tr><td>Voorschot 10% excl. btw</td><td align="right">${eur.format(amount)}</td></tr>
-<tr><td>BTW ${Number(quote.vat_rate)}%</td><td align="right">${eur.format(vat)}</td></tr>
-<tr style="font-weight:bold;border-top:1px solid #e3e5ea"><td>Te betalen incl. btw</td><td align="right">${eur.format(round2(amount + vat))}</td></tr>
-</table>`,
-      ),
-    });
-    if (res.ok) await supabase.from("invoices").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", invoice.id);
+    // Number and due date come from the same loader the invoice page uses.
+    const loaded = await loadInvoiceDocument(supabase, invoice.id, "id");
+    if (loaded) {
+      const inv = loaded.invoice;
+      const mail = invoiceEmail(company, {
+        clientName: info.clients.name,
+        invoiceNumber: inv.number,
+        quoteNumber: inv.quoteNumber,
+        percentage: inv.percentage,
+        amountExcl: inv.amountExcl,
+        vatRate: inv.vatRate,
+        dueDate: inv.dueDate,
+        reference: inv.reference,
+        link: `${appUrl()}/q/${token}/factuur`,
+      });
+      const res = await sendEmail({
+        to: info.clients.email,
+        subject: mail.subject,
+        html: mail.html,
+        fromName: company.name,
+        idempotencyKey: `invoice/${invoice.id}`,
+      });
+      if (res.ok) await supabase.from("invoices").update({ status: "sent", sent_at: new Date().toISOString() }).eq("id", invoice.id);
+    }
   }
   return { ok: true };
 }
@@ -142,8 +154,10 @@ export async function rejectQuote(token: string, reason: string, mode: "confirm"
     await sendEmail({
       to: info.clients.email,
       subject: `We maken een aangepaste offerte voor u (${nr})`,
+      fromName: company.name,
+      idempotencyKey: `revision-confirmation/${quote.id}`,
       html: emailHtml(
-        company ?? fallbackCompany,
+        company,
         `<p>Beste ${esc(info.clients.name)},</p><p>We hebben uw aanvraag voor een aangepaste offerte ontvangen. We nemen binnenkort contact met u op.</p>${text ? `<p style="color:#5f6673">Uw opmerking: ${esc(text)}</p>` : ""}`,
       ),
     });

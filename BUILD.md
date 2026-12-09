@@ -21,7 +21,7 @@ Source: `Buildplan/Briefing_Offertestudio_Brent_04122026.pdf` (4 Dec 2026).
 | Design system | UIARC.dev (Arc UI), free MIT items only. Installed with the shadcn CLI into `src/components/arc/` |
 | Database, auth, storage | Supabase (free account first, paid FYI environment later) |
 | Email | Resend |
-| PDF | To decide: `@react-pdf/renderer` (server-side generation) or HTML-to-PDF. See open questions. |
+| PDF | Browser print of the same A4 HTML renderer used on screen (decided, see section 7). No PDF library. |
 | Theming | Light and dark mode, accent colour as a design token |
 
 ## 3. Domain model
@@ -42,7 +42,8 @@ Proposed tables (Supabase / Postgres):
 - `company_settings`: name, address, vat_number, logo, accent colour (so final branding is a data change, not a code change)
 
 Rules:
-- An atom insert without a component is impossible (NOT NULL FK). The "new component" form creates the component and its atoms in one transaction.
+- An atom insert without a component is impossible (NOT NULL FK). The "new component" form creates the component and its atoms in one transaction (the `create_component` RPC).
+- Components are editable. Editing replaces the atoms with compensation in code, not in one transaction: the new atoms are inserted first, then the old ones are deleted, and if the delete fails the new atoms are removed again (best effort). A transactional version would need an RPC, which is a migration (see open points for phase 2).
 - Prices are snapshotted on the quote line when a quote is made.
 - RLS on every table. Admin access via authenticated role. The public quote page only goes through a token-scoped server route, never direct table access from the browser.
 
@@ -91,6 +92,12 @@ Templates, in the house style:
 - Confirmation to client after an adjusted-quote request
 - Optional: admin notification mail for questions and requests
 
+Implementation (`src/lib/email.ts`, `src/lib/invoice-email.ts`):
+- Every send goes through `sendEmail()`. Without `RESEND_API_KEY` nothing is sent (a warning is logged) and the app shows the client link so the admin can share it by hand.
+- Sender: `EMAIL_FROM`, with the display name taken from `company_settings.name`.
+- Idempotency keys passed to Resend: `quote-sent/{quoteId}`, `invoice/{invoiceId}`, `invoice-resend/{invoiceId}/{timestamp}` (the admin can deliberately resend an invoice, so that key is unique per attempt) and `revision-confirmation/{quoteId}`.
+- There is no admin notification mail yet. Admin notifications are in-app only (`/inbox`).
+
 Setup order:
 1. Develop with Resend's test sender / a test inbox, using the approach from the PXL OpenStage project.
 2. After 9 Dec: add the FYI domain and its DNS records (SPF, DKIM, return path) and verify.
@@ -98,10 +105,17 @@ Setup order:
 
 ## 7. Documents (quotes and invoices)
 
-- Editable: structured blocks (header, lines, totals, terms) with editable text, not a fixed template.
+- Editable: structured blocks (header, lines, totals, terms) with editable text, not a fixed template. The quote builder has a live document editor (`src/app/(admin)/offertes/[id]/doc-editor.tsx`) next to the preview. Quote texts live in `quotes.document` (jsonb).
 - House style from `company_settings` and design tokens.
-- Same renderer for the browser view, the PDF, and the email attachment, if any.
-- Invoice numbering and quote numbering are sequential and unique.
+- Quote and invoice share one renderer: `src/components/document/quote-document.tsx`, with `kind` set to `"quote"` or `"invoice"`. The same renderer serves the admin preview, the client page and print.
+- **PDF = browser print** of that A4 renderer (`/offertes/[id]/voorbeeld`, `/facturen/[id]/voorbeeld` and the client pages). No server-side PDF generation and no attachment in e-mails; the mail carries a link. This resolves the open PDF question.
+- Numbering is sequential and unique, shown as `OFF-YYYY-NNNN` for quotes and `FAC-YYYY-NNNN` for invoices (`src/lib/money.ts`; year from the creation date, counter from the row's `number`).
+- Invoice details:
+  - Invoice texts (title, intro, terms, footer) and `due_date` live in `invoices.document` (jsonb).
+  - Default due date is the creation date plus 14 days, used when `due_date` is not set.
+  - The Belgian structured reference (OGM, mod 97) is computed from `invoices.number`, never stored.
+  - An invoice is editable only while it has not been sent (status `created`). The update is guarded on that status in the database query.
+  - On approval the invoice is mailed automatically when Resend is configured and the status becomes `sent`. Otherwise it stays `created` and the admin sends it later from `/facturen/[id]`. The admin can also mark an invoice as paid there.
 
 ## 8. Design and theming
 
@@ -109,32 +123,50 @@ Setup order:
 - **Pro items are not used and not reconstructed.** Arc's licence and its own agent rules forbid rebuilding Pro source, including from screenshots. Where Arc has a Pro item we need (e.g. the kanban board), we build our own implementation with our own code (`@dnd-kit`) and plain Arc tokens. If Arc Pro is wanted later, a licence has to be bought (client work is covered by Pro or Team, handover included).
 - Tokens: `src/components/arc/foundation.css`, imported once in the root layout. Use semantic tokens (`--background`, `--surface`, `--foreground`, `--text-secondary`, `--border`, `--accent`, `--success`, `--warning`, `--danger`), never raw colours.
 - Light and dark mode via `data-theme` on `<html>`, set before paint from localStorage or the system preference. Toggle in `src/components/theme-toggle.tsx`.
-- Accent: Arc's built-in `coral` (light red) via `data-accent="coral"` on `<html>`. Final branding later changes this token, not the components.
-- Logo component: `src/components/brand/logo.tsx` (red square, "Electro" over "Technics" in black).
+- Branding comes from `company_settings` through `getCompany()` (`src/lib/company.ts`). It is a `"use cache"` function tagged `company-settings`; saving on `/instellingen` calls `updateTag("company-settings")` so the change shows immediately. If the row or the database is unavailable it falls back to the defaults.
+- The accent colour is a hex value in `company_settings.accent_color`. `accentCss()` turns it into CSS variables (`--accent`, `--accent-strong`, `--accent-subtle`, `--accent-foreground` and control variables, light and dark) that override the Arc accent preset set with `data-accent` on `<html>`. The text colour on the accent is picked by WCAG contrast. Final branding is a data change, not a code change.
+- The logo is stored as a data URL in `company_settings.logo_url`, maximum 200 kB (PNG, JPG, WebP or SVG). A storage bucket would need a schema change, so that is left for phase 2. In e-mails the logo only shows when `logo_url` is an `https` URL, because mail clients block data URLs.
+- Fallback logo component: `src/components/brand/logo.tsx` (red square, "Electro" over "Technics" in black).
 - Copy rules from Arc: sentence case, verbs on buttons, no em dashes, no decorative gradients.
 - Installed free items: button, input, textarea, select, combobox, money-input, number-field, dialog, drawer, tabs, switch, toast-stack, badge, card, avatar, empty-state, skeleton, alert, dropdown-menu, tooltip, popover, scroll-area, stepper, segmented-control, sortable-data-table, filter-toolbar, inline-edit, date-picker (+ calendar), user-menu, search-field, breadcrumb, reorderable-list, checkbox, metric-card, timeline, file-dropzone, animated-counter.
 
-## 9. App structure (proposal)
+## 9. App structure
+
+Routes as built. They are Dutch, which deviates from the English proposal (`/instellingen` instead of `/settings`, `/componenten` instead of `/components`, `/offertes/[id]` instead of `/quotes/[id]`). The admin routes sit in the `(admin)` route group with a shared shell. `/` redirects to `/pipeline`.
 
 ```
-/app
-  /(admin)
-    /pipeline            kanban
-    /components          inventory (components + atoms)
-    /components/new      create component with atoms
-    /quotes/[id]         builder + editor
-    /inbox               questions and notifications
-    /settings            company settings, branding
-  /q/[token]             public client page
-  /api                   send quote, approve, question, reject, revision
-/lib
-  /supabase              clients (server, browser), types
-  /email                 Resend client and templates
-  /pdf                   document rendering
-/supabase
-  /migrations            schema, RLS
-  seed.sql               test data
+src/app
+  /(admin)                         requires login (see src/proxy.ts)
+    /pipeline                      kanban, 9 columns
+    /aanvragen                     requests list
+    /aanvragen/[id]                request detail, make a quote
+    /componenten                   inventory: create, edit, delete components with atoms
+    /offertes/[id]                 quote builder with live document editor
+    /offertes/[id]/voorbeeld       A4 preview, print to PDF
+    /facturen                      invoices list
+    /facturen/[id]                 invoice detail, edit texts and due date, send, mark paid
+    /facturen/[id]/voorbeeld       A4 invoice preview, print to PDF
+    /inbox                         questions, revision requests and notifications
+    /instellingen                  company settings, branding, logo
+  /q/[token]                       public client quote page
+  /q/[token]/factuur               public client invoice page
+  /login                           admin login
+src/lib
+  /supabase                        clients (server, browser, admin)
+  company.ts, document.ts, money.ts, pipeline.ts, quote-data.ts, invoice-data.ts
+  email.ts, invoice-email.ts       Resend wrapper and e-mail templates
+src/components
+  /arc                             installed Arc UI items
+  /document/quote-document.tsx     shared quote and invoice renderer
+  /brand, /ui                      logo and shared UI parts
+supabase
+  /migrations                      schema, RLS, grants
+  seed.sql                         test data
 ```
+
+There are no `/api` route handlers. Everything the proposal listed under `/api` (send quote, approve, question, reject, revision) is a server action (`send-actions.ts` and `actions.ts` next to the pages). The public page uses the service-role client inside those actions after validating the token; the browser never touches the tables. (`src/proxy.ts` still lists `/api/q/` as public, a leftover that matches nothing.)
+
+Admin access: a single admin user in Supabase Auth, enforced by `src/proxy.ts` (redirect to `/login`) and by `getUser()` checks in the admin server actions.
 
 ## 10. Milestones
 
@@ -142,12 +174,12 @@ Setup order:
 |---|---|---|
 | 0 | Repo, Next.js scaffold, UIARC.dev (free), theming, free Supabase project, env setup. **Done** | Fri 4 Dec |
 | 1 | Schema, RLS, grants, seed test data (components + atoms, clients). **Done**, applied to the free project via MCP | Fri 4 Dec |
-| 2 | Inventory UI: list, create component with atoms | Mon 7 Dec |
-| 3 | Quote builder and document editor, PDF preview | Tue 8 Dec |
-| 4 | Client page `/q/[token]` with floating price block | Tue 8 Dec |
-| 5 | Three client actions, invoice at 10%, notifications, inbox | Wed 9 Dec |
-| 6 | Kanban pipeline with automatic moves | Wed 9 Dec |
-| 7 | Resend flow on FYI domain (needs DNS from Dries, 9 Dec) | Thu 10 Dec |
+| 2 | Inventory UI: list, create and edit component with atoms. **Done** | Mon 7 Dec |
+| 3 | Quote builder and document editor, PDF preview (browser print). **Done** | Tue 8 Dec |
+| 4 | Client page `/q/[token]` with floating price block. **Done** | Tue 8 Dec |
+| 5 | Three client actions, invoice at 10%, notifications, inbox. **Done** (plus invoice pages, `/facturen` and `/instellingen`) | Wed 9 Dec |
+| 6 | Kanban pipeline with automatic moves. **Done** | Wed 9 Dec |
+| 7 | Resend flow on FYI domain (needs DNS from Dries, 9 Dec). **Waiting** on DNS and Resend domain verification; the e-mail code is done | Thu 10 Dec |
 | 8 | Call with Dries: move to paid FYI environment, Resend domain, Supabase config | Next week (Wed, time TBC) |
 | 9 | Phase 2: import the real product list, final branding and company details | After Dries delivers |
 
@@ -155,13 +187,22 @@ Dates other than the briefing's are my proposal and can move.
 
 ## 11. Open questions for Dries
 
-- PDF approach: generated server-side file, or HTML rendered as a paged view?
+- ~~PDF approach: generated server-side file, or HTML rendered as a paged view?~~ Decided: paged A4 HTML view, PDF through browser print.
 - Is the 10% invoice a down payment invoice with its own numbering, and does VAT apply on it?
-- Does the admin need login (single admin, or multiple users)?
+- ~~Does the admin need login (single admin, or multiple users)?~~ Decided for phase 1: single admin with Supabase Auth. Revisit if multiple users are needed.
 - Quote validity period and the default VAT rate (21% or 6% for renovation)?
 - Real data format for the Niko product list (CSV, API, price list PDF)?
 - Exact time of the call next week and what must be ready before it.
 - When final branding and company details arrive.
+
+## Open points for phase 2
+
+- IBAN field in `company_settings` (schema change). Until then the admin puts the IBAN in the invoice payment terms.
+- Storage bucket for the logo instead of a data URL in `logo_url` (schema change).
+- Transactional RPC for editing components, replacing the compensation in code (migration).
+- Rate limit on client questions on the public page.
+- Real HTTP 404 status for `/q/[token]` with an invalid token. It now returns 200 with a not-found page because of streaming.
+- Public sign-up in Supabase must stay disabled. RLS gives every signed-in user full access, so an open sign-up would hand out admin rights.
 
 ## 12. Definition of done (phase 1)
 

@@ -1,4 +1,5 @@
 import { FileText, KanbanSquare, Send } from "lucide-react";
+import { getCompany } from "@/lib/company";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LoginForm } from "./login-form";
@@ -22,11 +23,13 @@ const points = [
   },
 ];
 
-export default function LoginPage() {
+export default async function LoginPage() {
+  const company = await getCompany();
+  const logo = { name: company.name, logoUrl: company.logo_url, accent: company.accent_color };
   return (
     <main className={styles.page}>
       <aside className={styles.brand}>
-        <Logo size={40} />
+        <Logo size={40} {...logo} />
 
         <div className={styles.pitch}>
           <h2 className={styles.headline}>Van aanvraag tot goedgekeurde offerte, op één plek.</h2>
@@ -43,7 +46,7 @@ export default function LoginPage() {
           </ul>
         </div>
 
-        <p className={styles.brandFoot}>Electro Technics · Beheeromgeving</p>
+        <p className={styles.brandFoot}>{company.name} · Beheeromgeving</p>
       </aside>
 
       <section className={styles.formSide}>
@@ -53,7 +56,7 @@ export default function LoginPage() {
 
         <div className={styles.formWrap}>
           <div className={styles.mobileLogo}>
-            <Logo size={36} />
+            <Logo size={36} {...logo} />
           </div>
           <header>
             <h1 className={styles.title}>Inloggen</h1>

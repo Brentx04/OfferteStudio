@@ -90,3 +90,38 @@ export async function updateQuoteSettings(quoteId: string, formData: FormData): 
   revalidatePath(`/offertes/${quoteId}`);
   return { ok: true };
 }
+
+export async function updateLineName(quoteId: string, lineId: string, name: string): Promise<ActionResult> {
+  const clean = name.trim();
+  if (clean.length < 1 || clean.length > 200) return { error: "Geef de regel een naam van 1 tot 200 tekens." };
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Je bent niet ingelogd." };
+  if (!(await draftQuoteId(supabase, quoteId))) return { error: "Deze offerte kan niet meer aangepast worden." };
+  const { error } = await supabase.from("quote_lines").update({ name: clean }).eq("id", lineId).eq("quote_id", quoteId);
+  if (error) return { error: "Opslaan is mislukt." };
+  revalidatePath(`/offertes/${quoteId}`);
+  return { ok: true };
+}
+
+export async function moveLine(quoteId: string, lineId: string, dir: -1 | 1): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Je bent niet ingelogd." };
+  if (!(await draftQuoteId(supabase, quoteId))) return { error: "Deze offerte kan niet meer aangepast worden." };
+  const { data } = await supabase.from("quote_lines").select("id, position").eq("quote_id", quoteId);
+  if (!data) return { error: "Verplaatsen is mislukt." };
+
+  const ids = [...data].sort((a, b) => a.position - b.position).map((l) => l.id);
+  const from = ids.indexOf(lineId);
+  const to = from + dir;
+  if (from < 0 || to < 0 || to >= ids.length) return { ok: true };
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+
+  const results = await Promise.all(
+    ids.map((id, position) => supabase.from("quote_lines").update({ position }).eq("id", id).eq("quote_id", quoteId)),
+  );
+  if (results.some((r) => r.error)) return { error: "Verplaatsen is mislukt." };
+  revalidatePath(`/offertes/${quoteId}`);
+  return { ok: true };
+}

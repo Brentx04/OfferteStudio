@@ -2,16 +2,16 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Copy, Eye, ExternalLink, Plus, Send, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Copy, Eye, ExternalLink, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/arc/button/button";
 import { Input } from "@/components/arc/input/input";
-import { Textarea } from "@/components/arc/textarea/textarea";
+import { InlineEdit } from "@/components/arc/inline-edit/inline-edit";
 import { Select } from "@/components/arc/select/select";
 import { useToastStack } from "@/components/arc/toast-stack/toast-stack";
 import ui from "@/components/ui/ui.module.css";
 import styles from "./builder.module.css";
 import { sendQuote, type SendQuoteResult } from "./send-actions";
-import { addQuoteLine, removeLine, updateLineQuantity, updateQuoteSettings } from "./actions";
+import { addQuoteLine, moveLine, removeLine, updateLineName, updateLineQuantity } from "./actions";
 
 export function AddComponent({ quoteId, options }: { quoteId: string; options: { value: string; label: string }[] }) {
   const [value, setValue] = useState<string>();
@@ -65,53 +65,62 @@ export function QuantityInput({ quoteId, lineId, quantity }: { quoteId: string; 
 
 export function RemoveLine({ quoteId, lineId, name }: { quoteId: string; lineId: string; name: string }) {
   const [pending, start] = useTransition();
+  const { toast } = useToastStack();
   return (
-    <Button variant="ghost" aria-label={`${name} verwijderen`} loading={pending} onClick={() => start(async () => { await removeLine(quoteId, lineId); })}>
+    <Button
+      variant="ghost"
+      aria-label={`${name} verwijderen`}
+      aria-disabled={pending || undefined}
+      loading={pending}
+      onClick={() => {
+        if (pending) return;
+        start(async () => {
+          const res = await removeLine(quoteId, lineId);
+          if (res.error) toast({ type: "error", title: res.error });
+        });
+      }}
+    >
       <Trash2 size={16} strokeWidth={1.75} aria-hidden="true" />
     </Button>
   );
 }
 
-export function SettingsForm({ quoteId, vatRate, validUntil, intro, terms, title, footer }: { quoteId: string; vatRate: number; validUntil: string | null; intro: string | null; terms: string | null; title: string | null; footer: string | null }) {
-  const [state, setState] = useState<{ error?: string; saved?: boolean }>({});
+export function LineName({ quoteId, lineId, name }: { quoteId: string; lineId: string; name: string }) {
+  return (
+    <InlineEdit
+      label="Naam van de regel"
+      value={name}
+      variant="body"
+      validate={(next) => {
+        const n = next.trim();
+        if (n.length < 1) return "Geef de regel een naam.";
+        return n.length > 200 ? "De naam mag maximaal 200 tekens lang zijn." : null;
+      }}
+      onSave={async (next) => {
+        const r = await updateLineName(quoteId, lineId, next);
+        if (r.error) throw new Error(r.error);
+      }}
+    />
+  );
+}
+
+export function MoveLine({ quoteId, lineId, name, first, last }: { quoteId: string; lineId: string; name: string; first: boolean; last: boolean }) {
   const [pending, start] = useTransition();
   const { toast } = useToastStack();
+  const move = (dir: -1 | 1) =>
+    start(async () => {
+      const res = await moveLine(quoteId, lineId, dir);
+      if (res.error) toast({ type: "error", title: res.error });
+    });
   return (
-    <form
-      action={(fd) =>
-        start(async () => {
-          const r = await updateQuoteSettings(quoteId, fd);
-          setState({ error: r.error, saved: r.ok });
-          if (r.ok) toast({ type: "success", title: "Instellingen opgeslagen" });
-        })
-      }
-      onChange={() => state.saved && setState({})}
-      className={styles.settings}
-    >
-      <fieldset className={styles.fieldset}>
-        <legend className={styles.legend}>Prijs en geldigheid</legend>
-        <div className={ui.formGrid}>
-          <Input label="BTW-percentage" name="vat_rate" type="number" min="0" max="100" step="0.01" defaultValue={vatRate} />
-          <Input label="Geldig tot" name="valid_until" type="date" defaultValue={validUntil ?? ""} />
-        </div>
-      </fieldset>
-      <fieldset className={styles.fieldset}>
-        <legend className={styles.legend}>Teksten op de offerte</legend>
-        <Input label="Titel van het document" name="title" placeholder="Offerte" defaultValue={title ?? ""} />
-        <Textarea label="Inleidende tekst" name="intro_text" description="Een korte inleiding boven de lijst met componenten." defaultValue={intro ?? ""} />
-        <Textarea label="Voorwaarden" name="terms_text" description="Betalings- en leveringsvoorwaarden onderaan de offerte." defaultValue={terms ?? ""} />
-        <Input label="Voettekst" name="footer" description="Leeg laten voor de standaard bedrijfsgegevens." defaultValue={footer ?? ""} />
-      </fieldset>
-      <div className={styles.saveRow}>
-        <Button type="submit" variant="secondary" loading={pending}>Instellingen opslaan</Button>
-        {state.error && <span role="alert" className={ui.error}>{state.error}</span>}
-        {state.saved && !state.error && (
-          <span role="status" className={ui.success}>
-            <Check size={14} strokeWidth={1.75} aria-hidden="true" /> Opgeslagen
-          </span>
-        )}
-      </div>
-    </form>
+    <div className={styles.move}>
+      <Button variant="ghost" aria-label={`${name} omhoog verplaatsen`} aria-disabled={first || pending || undefined} onClick={() => { if (!first && !pending) move(-1); }}>
+        <ArrowUp size={16} strokeWidth={1.75} aria-hidden="true" />
+      </Button>
+      <Button variant="ghost" aria-label={`${name} omlaag verplaatsen`} aria-disabled={last || pending || undefined} onClick={() => { if (!last && !pending) move(1); }}>
+        <ArrowDown size={16} strokeWidth={1.75} aria-hidden="true" />
+      </Button>
+    </div>
   );
 }
 

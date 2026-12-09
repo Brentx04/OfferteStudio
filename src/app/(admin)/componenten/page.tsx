@@ -5,6 +5,7 @@ import { eur } from "@/lib/money";
 import { PageHeader } from "@/components/ui/page-header";
 import ui from "@/components/ui/ui.module.css";
 import { NewComponentDialog } from "./new-component-dialog";
+import { EditComponentDialog } from "./edit-component-dialog";
 import { DeleteButton } from "./delete-button";
 import styles from "./components.module.css";
 
@@ -57,6 +58,20 @@ export default async function ComponentsPage() {
                   <span className={styles.total}>{eur.format(total)}</span>
                   <span className={styles.totalLabel}>per component</span>
                 </div>
+                <EditComponentDialog
+                  component={{
+                    id: c.id,
+                    name: c.name,
+                    description: c.description,
+                    category: c.category,
+                    atoms: atoms.map((a) => ({
+                      name: a.name,
+                      sku: a.sku ?? "",
+                      quantity: String(Number(a.quantity)),
+                      price: String(Number(a.unit_price)),
+                    })),
+                  }}
+                />
                 <DeleteButton id={c.id} name={c.name} />
               </div>
             </div>

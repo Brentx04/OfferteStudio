@@ -15,5 +15,8 @@
 .right { text-align: right !important; }
 .sku { color: var(--text-secondary); }
 
+.atomsFieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.atomsLegend { font-weight: 500; margin-bottom: var(--space-1); }
+.atomsHint { margin: 0; }
 .atomRow { display: grid; grid-template-columns: minmax(0, 1fr) 84px 104px 40px; gap: var(--space-3); align-items: end; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); }
 .atomRow > :first-child { grid-column: 1 / -1; }

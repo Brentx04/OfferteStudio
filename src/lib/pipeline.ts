@@ -17,7 +17,11 @@ export const statusLabel = (s: string) => PIPELINE.find((p) => p.status === s)?.
 export const statusTone = (s: string): "neutral" | "success" | "info" | "warning" | "danger" =>
   s === "goedgekeurd" ? "success" : s === "afgekeurd" ? "danger" : s === "offerte_verstuurd" || s === "wachten" ? "info" : s === "nieuwe_aanvraag" || s === "te_contacteren" ? "warning" : "neutral";
 
-export const quoteStatusLabel = (s: string) =>
+export const invoiceStatusLabel = (s: string) => ({ created: "Aangemaakt", sent: "Verstuurd", paid: "Betaald" })[s] ?? s;
+
+export const invoiceStatusTone = (s: string): "neutral" | "success" | "info" => (s === "paid" ? "success" : s === "sent" ? "info" : "neutral");
+
+export const quoteStatusLabel =(s: string) =>
   ({
     draft: "Concept",
     sent: "Verstuurd",

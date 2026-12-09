@@ -1,6 +1,6 @@
 import { Logo } from "@/components/brand/logo";
-import { eur, lineTotal, round2 } from "@/lib/money";
-import { PAGE, atomsText, paginate, type DocLine } from "@/lib/document";
+import { eur, inclVat, lineTotal, round2 } from "@/lib/money";
+import { INVOICE_EXTRA_END, PAGE, atomsText, paginate, type DocLine } from "@/lib/document";
 
 // The document is paper: fixed light colours on purpose, so it looks the same
 // in light mode, dark mode, on the client page and when printed.
@@ -11,6 +11,7 @@ const RULE = "#e3e5ea";
 export type DocCompany = {
   name: string; address: string | null; postal_code: string | null; city: string | null;
   vat_number: string | null; email: string | null; phone: string | null; accent_color: string;
+  logo_url?: string | null;
 };
 export type DocClient = { name: string; email: string; address: string | null; vat_number: string | null } | null;
 
@@ -26,19 +27,22 @@ export type QuoteDocData = {
   company: DocCompany;
   client: DocClient;
   lines: DocLine[];
+  kind?: "quote" | "invoice";
+  invoice?: { dueDate: string; reference: string; quoteNumber: string; percentage: number };
 };
 
-const dateFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "long", year: "numeric" });
+const dateFmt = new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", day: "numeric", month: "long", year: "numeric" });
 const fmtDate = (d: string | null) => (d ? dateFmt.format(new Date(d)) : "");
 
 export function QuoteDocument({ data }: { data: QuoteDocData }) {
   const { company: c, client } = data;
   const accent = c.accent_color;
-  const pages = paginate(data.lines, data.intro, data.terms);
+  const isInvoice = data.kind === "invoice";
+  const pages = paginate(data.lines, data.intro, data.terms, isInvoice ? INVOICE_EXTRA_END : 0);
 
   const excl = round2(data.lines.reduce((s, l) => s + lineTotal(l), 0));
   const vat = round2((excl * data.vatRate) / 100);
-  const incl = round2(excl + vat);
+  const incl = inclVat(excl, data.vatRate);
 
   return (
     <div
@@ -69,7 +73,7 @@ export function QuoteDocument({ data }: { data: QuoteDocData }) {
             <FirstHeader data={data} accent={accent} client={client} />
           ) : (
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingBottom: "5mm", borderBottom: `1px solid ${RULE}`, marginBottom: "5mm" }}>
-              <Logo size={26} ink={INK} accent={accent} />
+              <Logo size={26} ink={INK} accent={accent} name={c.name} logoUrl={c.logo_url} />
               <span style={{ color: MUTED }}>{data.number}</span>
             </div>
           )}
@@ -93,7 +97,7 @@ export function QuoteDocument({ data }: { data: QuoteDocData }) {
                   <tr key={l.id} style={{ borderTop: `1px solid ${RULE}`, verticalAlign: "top" }}>
                     <td style={{ padding: "2.5mm 4mm 2.5mm 0" }}>
                       <div style={{ fontWeight: 600 }}>{l.name}</div>
-                      <div style={{ color: MUTED, fontSize: "8.5pt" }}>{atomsText(l)}</div>
+                      {(l.note ?? atomsText(l)) && <div style={{ color: MUTED, fontSize: "8.5pt" }}>{l.note ?? atomsText(l)}</div>}
                     </td>
                     <td style={{ textAlign: "right", paddingTop: "2.5mm" }}>{Number(l.quantity)}</td>
                     <td style={{ textAlign: "right", paddingTop: "2.5mm" }}>{eur.format(Number(l.unit_price))}</td>
@@ -110,12 +114,19 @@ export function QuoteDocument({ data }: { data: QuoteDocData }) {
                 <TotalRow label="Totaal excl. btw" value={eur.format(excl)} />
                 <TotalRow label={`BTW ${data.vatRate}%`} value={eur.format(vat)} />
                 <div style={{ borderTop: `2px solid ${accent}`, marginTop: "1.5mm", paddingTop: "2mm" }}>
-                  <TotalRow label="Totaal incl. btw" value={eur.format(incl)} strong />
+                  <TotalRow label={isInvoice ? "Te betalen incl. btw" : "Totaal incl. btw"} value={eur.format(incl)} strong />
                 </div>
               </div>
+              {isInvoice && data.invoice && (
+                <div style={{ marginTop: "6mm", border: `1px solid ${RULE}`, borderLeft: `3px solid ${accent}`, padding: "3mm", display: "grid", gap: "1mm", fontSize: "9.5pt" }}>
+                  <div>Vervaldatum: {fmtDate(data.invoice.dueDate)}</div>
+                  <div>Gestructureerde mededeling: {data.invoice.reference}</div>
+                  <div style={{ color: MUTED }}>Referentie: offerte {data.invoice.quoteNumber}</div>
+                </div>
+              )}
               {data.terms && (
                 <div style={{ marginTop: "8mm" }}>
-                  <div style={{ fontWeight: 600, marginBottom: "1.5mm" }}>Voorwaarden</div>
+                  <div style={{ fontWeight: 600, marginBottom: "1.5mm" }}>{isInvoice ? "Betaling" : "Voorwaarden"}</div>
                   <p style={{ whiteSpace: "pre-wrap", color: MUTED, fontSize: "9pt" }}>{data.terms}</p>
                 </div>
               )}
@@ -145,10 +156,11 @@ export function QuoteDocument({ data }: { data: QuoteDocData }) {
 
 function FirstHeader({ data, accent, client }: { data: QuoteDocData; accent: string; client: DocClient }) {
   const c = data.company;
+  const isInvoice = data.kind === "invoice";
   return (
     <div style={{ marginBottom: "8mm" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "10mm" }}>
-        <Logo size={40} ink={INK} accent={accent} />
+        <Logo size={40} ink={INK} accent={accent} name={c.name} logoUrl={c.logo_url} />
         <div style={{ textAlign: "right", color: MUTED, fontSize: "8.5pt", lineHeight: 1.5 }}>
           <div style={{ color: INK, fontWeight: 600 }}>{c.name}</div>
           {c.address && <div>{c.address}</div>}
@@ -161,19 +173,21 @@ function FirstHeader({ data, accent, client }: { data: QuoteDocData; accent: str
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "10mm", marginTop: "12mm" }}>
         <div style={{ lineHeight: 1.5 }}>
-          <div style={{ color: MUTED, fontSize: "8.5pt" }}>Offerte voor</div>
+          <div style={{ color: MUTED, fontSize: "8.5pt" }}>{isInvoice ? "Factuur voor" : "Offerte voor"}</div>
           <div style={{ fontWeight: 600 }}>{client?.name}</div>
           {client?.address && <div>{client.address}</div>}
           {client?.vat_number && <div>BTW {client.vat_number}</div>}
         </div>
         <div style={{ textAlign: "right", color: MUTED, fontSize: "9pt", lineHeight: 1.5 }}>
-          <div>Datum: {fmtDate(data.date)}</div>
-          {data.validUntil && <div>Geldig tot: {fmtDate(data.validUntil)}</div>}
+          <div>{isInvoice ? "Factuurdatum" : "Datum"}: {fmtDate(data.date)}</div>
+          {isInvoice
+            ? data.invoice && <div>Vervaldatum: {fmtDate(data.invoice.dueDate)}</div>
+            : data.validUntil && <div>Geldig tot: {fmtDate(data.validUntil)}</div>}
         </div>
       </div>
 
       <h1 style={{ marginTop: "10mm", fontSize: "20pt", fontWeight: 500, lineHeight: 1.15 }}>
-        {data.title || "Offerte"} <span style={{ color: accent }}>{data.number}</span>
+        {data.title || (isInvoice ? "Factuur" : "Offerte")} <span style={{ color: accent }}>{data.number}</span>
       </h1>
     </div>
   );

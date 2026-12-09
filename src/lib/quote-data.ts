@@ -1,4 +1,5 @@
 import { quoteNumber } from "@/lib/money";
+import { getCompany } from "@/lib/company";
 import type { QuoteDocData } from "@/components/document/quote-document";
 import type { DocLine } from "@/lib/document";
 
@@ -11,21 +12,18 @@ type Row = {
 };
 
 // Works with any Supabase client (admin session or service role).
-// biome-ignore lint: loosely typed on purpose, the client generics differ per caller
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- loosely typed on purpose, the client generics differ per caller
 export async function loadQuoteDocument(supabase: any, quoteId: string, byToken = false) {
   const q = supabase
     .from("quotes")
     .select(
       "id, number, status, vat_rate, intro_text, terms_text, document, valid_until, created_at, requests(clients(name, email, address, vat_number)), quote_lines(id, name, quantity, unit_price, position, atoms_snapshot)",
     );
-  const [{ data: row }, { data: company }] = await Promise.all([
+  const [{ data: row }, company] = await Promise.all([
     (byToken ? q.eq("public_token", quoteId) : q.eq("id", quoteId)).maybeSingle() as Promise<{ data: Row | null }>,
-    supabase
-      .from("company_settings")
-      .select("name, address, postal_code, city, vat_number, email, phone, accent_color")
-      .maybeSingle(),
+    getCompany(),
   ]);
-  if (!row || !company) return null;
+  if (!row) return null;
 
   const doc: QuoteDocData = {
     number: quoteNumber(row.number, row.created_at),

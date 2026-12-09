@@ -6,7 +6,9 @@ import { QuoteStatusBadge } from "@/components/ui/status-badge";
 import ui from "@/components/ui/ui.module.css";
 import { eur, lineTotal, quoteNumber, quoteTotals } from "@/lib/money";
 import { appUrl } from "@/lib/email";
-import { AddComponent, PreviewButton, SendQuote, QuantityInput, RemoveLine, SettingsForm } from "./builder-parts";
+import { AddComponent, PreviewButton, SendQuote, QuantityInput, RemoveLine, LineName, MoveLine } from "./builder-parts";
+import { loadQuoteDocument } from "@/lib/quote-data";
+import { DocumentEditor } from "./doc-editor";
 import styles from "./builder.module.css";
 
 type Atom = { name: string; sku: string | null; unit_price: number; quantity: number };
@@ -21,13 +23,14 @@ export default async function QuotePage({ params }: PageProps<"/offertes/[id]">)
   const { id } = await params;
   const supabase = await createClient();
 
-  const [{ data: quote }, { data: comps }] = await Promise.all([
+  const [{ data: quote }, { data: comps }, loaded] = await Promise.all([
     supabase
       .from("quotes")
       .select("id, number, status, public_token, vat_rate, intro_text, terms_text, document, valid_until, created_at, requests(id, title, clients(name, email)), quote_lines(id, name, quantity, unit_price, position, atoms_snapshot)")
       .eq("id", id)
       .maybeSingle<Quote>(),
     supabase.from("components").select("id, name").order("name"),
+    loadQuoteDocument(supabase, id),
   ]);
   if (!quote) notFound();
 
@@ -59,10 +62,10 @@ export default async function QuotePage({ params }: PageProps<"/offertes/[id]">)
           >
             <div className={styles.lines}>
               {lines.length === 0 && <p className={styles.noLines}>Nog geen componenten. Kies hieronder een component om te starten.</p>}
-              {lines.map((l) => (
+              {lines.map((l, i) => (
                 <div key={l.id} className={`${styles.line} ${editable ? "" : styles.lineNoEdit}`}>
                   <div className={styles.lineName}>
-                    <div className={styles.lineTitle}>{l.name}</div>
+                    {editable ? <LineName quoteId={quote.id} lineId={l.id} name={l.name} /> : <div className={styles.lineTitle}>{l.name}</div>}
                     {l.atoms_snapshot.length > 0 && (
                       <ul className={styles.atoms}>
                         {l.atoms_snapshot.map((a, i) => (
@@ -74,7 +77,12 @@ export default async function QuotePage({ params }: PageProps<"/offertes/[id]">)
                   {editable ? <QuantityInput quoteId={quote.id} lineId={l.id} quantity={Number(l.quantity)} /> : <span className={styles.cell}>{Number(l.quantity)} ×</span>}
                   <span className={`${styles.cell} ${styles.price}`}>{eur.format(Number(l.unit_price))}</span>
                   <span className={`${styles.cell} ${styles.lineTotal}`}>{eur.format(lineTotal(l))}</span>
-                  {editable && <RemoveLine quoteId={quote.id} lineId={l.id} name={l.name} />}
+                  {editable && (
+                    <div className={styles.lineActions}>
+                      <MoveLine quoteId={quote.id} lineId={l.id} name={l.name} first={i === 0} last={i === lines.length - 1} />
+                      <RemoveLine quoteId={quote.id} lineId={l.id} name={l.name} />
+                    </div>
+                  )}
                 </div>
               ))}
               {editable && <AddComponent quoteId={quote.id} options={(comps ?? []).map((c) => ({ value: c.id, label: c.name }))} />}
@@ -82,10 +90,21 @@ export default async function QuotePage({ params }: PageProps<"/offertes/[id]">)
           </Section>
 
           {editable && (
-            <Section id="instellingen" step={2} title="Teksten en instellingen" hint="Dit staat op de offerte die de klant ziet.">
-              <div className={ui.card}>
-                <SettingsForm quoteId={quote.id} vatRate={Number(quote.vat_rate)} validUntil={quote.valid_until} intro={quote.intro_text} terms={quote.terms_text} title={quote.document?.title ?? null} footer={quote.document?.footer ?? null} />
-              </div>
+            <Section id="document" step={2} title="Document" hint="Pas de teksten aan. Het voorbeeld onder het formulier verandert meteen mee.">
+              {loaded ? (
+                <DocumentEditor
+                  quoteId={quote.id}
+                  vatRate={Number(quote.vat_rate)}
+                  validUntil={quote.valid_until}
+                  intro={quote.intro_text}
+                  terms={quote.terms_text}
+                  title={quote.document?.title ?? null}
+                  footer={quote.document?.footer ?? null}
+                  doc={loaded.doc}
+                />
+              ) : (
+                <p className={ui.error} role="alert">Het voorbeeld kon niet geladen worden. Vernieuw de pagina om het opnieuw te proberen.</p>
+              )}
             </Section>
           )}
         </div>

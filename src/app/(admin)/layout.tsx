@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { ClipboardList, Boxes, Inbox, Kanban, LogOut } from "lucide-react";
+import { ClipboardList, Boxes, Inbox, Kanban, LogOut, Receipt, Settings } from "lucide-react";
+import { getCompany } from "@/lib/company";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/arc/button/button";
@@ -14,14 +15,17 @@ const nav = [
   { href: "/aanvragen", label: "Aanvragen", icon: <ClipboardList {...icon} /> },
   { href: "/componenten", label: "Componenten", icon: <Boxes {...icon} /> },
   { href: "/inbox", label: "Inbox", icon: <Inbox {...icon} /> },
+  { href: "/facturen", label: "Facturen", icon: <Receipt {...icon} /> },
+  { href: "/instellingen", label: "Instellingen", icon: <Settings {...icon} /> },
 ];
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  const company = await getCompany();
   return (
     <div className={`admin-shell ${styles.shell}`}>
       <aside className={`admin-aside ${styles.aside}`}>
         <div className={styles.logo}>
-          <Logo size={34} />
+          <Logo size={34} name={company.name} logoUrl={company.logo_url} accent={company.accent_color} />
         </div>
         <nav className={styles.nav} aria-label="Hoofdmenu">
           <Suspense
@@ -55,7 +59,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </aside>
       <main className={styles.main}>
         <div className={styles.content}>
-          <Suspense fallback={<p style={{ color: "var(--text-secondary)" }}>Laden...</p>}>{children}</Suspense>
+          <Suspense fallback={<p style={{ color: "var(--text-secondary)" }}>Laden…</p>}>{children}</Suspense>
         </div>
       </main>
     </div>

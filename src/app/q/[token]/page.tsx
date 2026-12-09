@@ -26,6 +26,7 @@ export default function ClientQuotePage({ params }: PageProps<"/q/[token]">) {
 
 async function Content({ params }: { params: PageProps<"/q/[token]">["params"] }) {
   const { token } = await params;
+  if (!/^[a-f0-9]{64}$/.test(token)) notFound();
   // Drafts are never shown: only quotes that were sent have a usable link.
   const loaded = await loadQuoteDocument(createAdminClient(), token, true);
   if (!loaded || loaded.quote.status === "draft") notFound();
@@ -33,10 +34,16 @@ async function Content({ params }: { params: PageProps<"/q/[token]">["params"] }
   const { doc, quote } = loaded;
   const totals = quoteTotals(doc.lines, doc.vatRate);
 
+  let invoiceHref: string | undefined;
+  if (quote.status === "approved") {
+    const { data: invoice } = await createAdminClient().from("invoices").select("id").eq("quote_id", quote.id).maybeSingle();
+    if (invoice) invoiceHref = `/q/${token}/factuur`;
+  }
+
   return (
     <div className={styles.page}>
       <div className={`${styles.bar} no-print`}>
-        <Logo size={30} />
+        <Logo size={30} name={doc.company.name} logoUrl={doc.company.logo_url} accent={doc.company.accent_color} />
         <ThemeToggle />
       </div>
       <div className={styles.wrap}>
@@ -64,7 +71,7 @@ async function Content({ params }: { params: PageProps<"/q/[token]">["params"] }
               <div className={styles.row}><span>BTW {doc.vatRate}%</span><span className={styles.rowValue}>{eur.format(totals.vat)}</span></div>
             </div>
             {doc.validUntil && <p className={styles.valid}>Geldig tot {dateFmt.format(new Date(doc.validUntil))}.</p>}
-            <ClientActions token={token} status={quote.status} />
+            <ClientActions token={token} status={quote.status} invoiceHref={invoiceHref} />
           </aside>
         </div>
       </div>

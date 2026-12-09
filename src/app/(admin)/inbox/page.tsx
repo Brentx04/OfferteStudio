@@ -5,13 +5,14 @@ import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import ui from "@/components/ui/ui.module.css";
 import styles from "./inbox.module.css";
-import { quoteNumber } from "@/lib/money";
+import { invoiceNumber, quoteNumber } from "@/lib/money";
 import { ReadButton } from "./read-button";
 
+type Inv = { id: string; number: number; created_at: string };
 type Msg = { id: string; type: string; body: string | null; created_at: string };
 type Row = {
   id: string; type: string; title: string; read: boolean; created_at: string; quote_id: string | null;
-  quotes: { number: number; created_at: string; messages: Msg[]; requests: { title: string; clients: { name: string; email: string } | null } | null } | null;
+  quotes: { number: number; created_at: string; invoices: Inv | Inv[] | null; messages: Msg[]; requests: { title: string; clients: { name: string; email: string } | null } | null } | null;
 };
 
 const when = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short" });
@@ -22,7 +23,7 @@ export default async function InboxPage() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("notifications")
-    .select("id, type, title, read, created_at, quote_id, quotes(number, created_at, messages(id, type, body, created_at), requests(title, clients(name, email)))")
+    .select("id, type, title, read, created_at, quote_id, quotes(number, created_at, invoices(id, number, created_at), messages(id, type, body, created_at), requests(title, clients(name, email)))")
     .order("created_at", { ascending: false })
     .limit(100)
     .overrideTypes<Row[]>();
@@ -45,6 +46,8 @@ export default async function InboxPage() {
           {rows.map((r) => {
             const msgs = (r.quotes?.messages ?? []).filter((m) => (r.type === "question" ? m.type === "question" : m.type !== "question"));
             const client = r.quotes?.requests?.clients;
+            const inv = r.quotes?.invoices;
+            const invoice = r.type === "quote_approved" ? (Array.isArray(inv) ? inv[0] : inv) : undefined;
             return (
               <article key={r.id} className={`${styles.item} ${r.read ? "" : styles.itemUnread}`}>
                 <div className={styles.top}>
@@ -70,6 +73,11 @@ export default async function InboxPage() {
                 {r.quote_id && r.quotes && (
                   <Link href={`/offertes/${r.quote_id}`} className={styles.link}>
                     Open offerte {quoteNumber(r.quotes.number, r.quotes.created_at)}
+                  </Link>
+                )}
+                {invoice && (
+                  <Link href={`/facturen/${invoice.id}`} className={styles.link}>
+                    Open factuur {invoiceNumber(invoice.number, invoice.created_at)}
                   </Link>
                 )}
               </article>

@@ -1,6 +1,14 @@
-// Temporary Electro Technics logo: red square, "Electro" over "Technics" in black.
-// Final branding comes from company_settings later.
-export function Logo({ size = 40, ink = "var(--foreground)", accent = "#ef4444" }: { size?: number; ink?: string; accent?: string }) {
+// Company logo from company_settings: an uploaded image, or an accent square with the name.
+type LogoProps = { size?: number; ink?: string; accent?: string; name?: string; logoUrl?: string | null };
+
+export function Logo({ size = 40, ink = "var(--foreground)", accent = "var(--accent)", name = "Electro Technics", logoUrl }: LogoProps) {
+  if (logoUrl) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={logoUrl} alt={name} style={{ height: size, width: "auto", maxWidth: size * 4, objectFit: "contain" }} />
+    );
+  }
+  const [first, ...rest] = name.trim().split(/\s+/);
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: size * 0.3 }}>
       <span
@@ -17,8 +25,8 @@ export function Logo({ size = 40, ink = "var(--foreground)", accent = "#ef4444" 
           color: ink,
         }}
       >
-        <span>Electro</span>
-        <span>Technics</span>
+        <span>{first}</span>
+        {rest.length > 0 && <span>{rest.join(" ")}</span>}
       </span>
     </span>
   );

@@ -12,7 +12,7 @@ export function ReadButton({ id }: { id?: string }) {
       variant={id ? "ghost" : "secondary"}
       size="sm"
       loading={pending}
-      onClick={() => start(async () => { id ? await markRead(id) : await markAllRead(); })}
+      onClick={() => start(async () => { if (id) await markRead(id); else await markAllRead(); })}
     >
       <Check size={14} strokeWidth={1.75} aria-hidden="true" /> {id ? "Markeer als gelezen" : "Alles als gelezen markeren"}
     </Button>

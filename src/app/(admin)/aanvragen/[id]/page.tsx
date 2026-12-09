@@ -5,30 +5,37 @@ import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/arc/button/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
-import { QuoteStatusBadge, RequestStatusBadge } from "@/components/ui/status-badge";
+import { InvoiceStatusBadge, QuoteStatusBadge, RequestStatusBadge } from "@/components/ui/status-badge";
 import ui from "@/components/ui/ui.module.css";
-import { quoteNumber } from "@/lib/money";
+import { eur, invoiceNumber, quoteNumber, round2 } from "@/lib/money";
 import { createQuote } from "../actions";
 import styles from "./detail.module.css";
 
 type Req = {
   id: string; title: string; notes: string | null; status: string;
   clients: { name: string; email: string; phone: string | null; address: string | null; vat_number: string | null } | null;
-  quotes: { id: string; number: number; status: string; created_at: string }[];
+  quotes: {
+    id: string; number: number; status: string; created_at: string;
+    invoices: Inv | Inv[] | null;
+  }[];
 };
+type Inv = { id: string; number: number; status: string; amount_excl_vat: number; vat_rate: number; created_at: string };
 
 export default async function RequestPage({ params }: PageProps<"/aanvragen/[id]">) {
   const { id } = await params;
   const supabase = await createClient();
   const { data: req } = await supabase
     .from("requests")
-    .select("id, title, notes, status, clients(name, email, phone, address, vat_number), quotes(id, number, status, created_at)")
+    .select("id, title, notes, status, clients(name, email, phone, address, vat_number), quotes(id, number, status, created_at, invoices(id, number, status, amount_excl_vat, vat_rate, created_at))")
     .eq("id", id)
     .maybeSingle<Req>();
   if (!req) notFound();
 
   const c = req.clients;
   const quotes = [...req.quotes].sort((a, b) => b.number - a.number);
+  const invoices = quotes
+    .flatMap((q) => (q.invoices ? (Array.isArray(q.invoices) ? q.invoices : [q.invoices]) : []))
+    .sort((a, b) => b.number - a.number);
   return (
     <div className={ui.page}>
       <PageHeader
@@ -68,6 +75,23 @@ export default async function RequestPage({ params }: PageProps<"/aanvragen/[id]
             </div>
           )}
         </Section>
+
+        {invoices.length > 0 && (
+          <Section title="Facturen">
+            <div className={ui.group}>
+              {invoices.map((inv) => (
+                <Link key={inv.id} href={`/facturen/${inv.id}`} className={ui.rowLink}>
+                  <span className={ui.rowTitle}>{invoiceNumber(inv.number, inv.created_at)}</span>
+                  <div className={ui.rowEnd}>
+                    <span className={ui.num}>{eur.format(round2(Number(inv.amount_excl_vat) * (1 + Number(inv.vat_rate) / 100)))}</span>
+                    <InvoiceStatusBadge status={inv.status} />
+                    <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </Section>
+        )}
 
         <Section title="Klant">
           <div className={ui.card}>
