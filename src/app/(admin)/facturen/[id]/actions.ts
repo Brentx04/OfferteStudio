@@ -72,7 +72,7 @@ export async function sendInvoice(id: string): Promise<{ ok?: true; error?: stri
   if (!invoice.client?.email) return { error: "De klant heeft geen e-mailadres." };
 
   const company = await getCompany();
-  const { subject, html } = invoiceEmail(company, {
+  const { subject, html, text } = invoiceEmail(company, {
     clientName: invoice.client.name,
     invoiceNumber: invoice.number,
     quoteNumber: invoice.quoteNumber,
@@ -89,6 +89,7 @@ export async function sendInvoice(id: string): Promise<{ ok?: true; error?: stri
     to: invoice.client.email,
     subject,
     html,
+    text,
     fromName: company.name,
     idempotencyKey: `invoice-resend/${id}/${Date.now()}`,
   });

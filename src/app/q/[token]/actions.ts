@@ -1,7 +1,7 @@
 "use server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { appUrl, emailHtml, esc, sendEmail } from "@/lib/email";
+import { appUrl, buildEmail, sendEmail } from "@/lib/email";
 import { getCompany } from "@/lib/company";
 import { loadInvoiceDocument } from "@/lib/invoice-data";
 import { invoiceEmail } from "@/lib/invoice-email";
@@ -97,6 +97,7 @@ export async function approveQuote(token: string): Promise<ClientActionResult> {
         to: info.clients.email,
         subject: mail.subject,
         html: mail.html,
+        text: mail.text,
         fromName: company.name,
         idempotencyKey: `invoice/${invoice.id}`,
       });
@@ -164,10 +165,17 @@ export async function rejectQuote(token: string, reason: string, mode: "confirm"
       subject: `We maken een aangepaste offerte voor u (${nr})`,
       fromName: company.name,
       idempotencyKey: `revision-confirmation/${quote.id}`,
-      html: emailHtml(
-        company,
-        `<p>Beste ${esc(info.clients.name)},</p><p>We hebben uw aanvraag voor een aangepaste offerte ontvangen. We nemen binnenkort contact met u op.</p>${text ? `<p style="color:#5f6673">Uw opmerking: ${esc(text)}</p>` : ""}`,
-      ),
+      ...buildEmail(company, {
+        preheader: `We hebben uw vraag om een aangepaste offerte voor ${nr} goed ontvangen.`,
+        kicker: `Offerte ${nr}`,
+        title: "We passen uw offerte aan",
+        greeting: `Beste ${info.clients.name},`,
+        paragraphs: [
+          "Bedankt om ons te laten weten wat u anders wilt. We hebben uw vraag om een aangepaste offerte goed ontvangen.",
+          "We nemen binnenkort contact met u op om de wijzigingen te bespreken. Daarna ontvangt u de nieuwe offerte per e-mail.",
+        ],
+        quote: text ? { label: "Uw opmerking", text } : undefined,
+      }),
     });
   }
   return { ok: true };

@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { appUrl, emailHtml, esc, sendEmail } from "@/lib/email";
+import { appUrl, buildEmail, sendEmail } from "@/lib/email";
 import { getCompany } from "@/lib/company";
-import { quoteNumber, quoteTotalsRounded } from "@/lib/money";
+import { eur, quoteNumber, quoteTotalsRounded } from "@/lib/money";
 import { isFilled } from "@/lib/pricing";
+
+const validFmt = new Intl.DateTimeFormat("nl-BE", { timeZone: "Europe/Brussels", day: "numeric", month: "long", year: "numeric" });
 
 export type SendQuoteResult = { ok?: true; error?: string; link?: string; emailed?: boolean; emailNote?: string };
 
@@ -17,7 +19,7 @@ export async function sendQuote(quoteId: string): Promise<SendQuoteResult> {
   const { data: quote } = await supabase
     .from("quotes")
     .select(
-      "id, number, status, vat_rate, public_token, created_at, request_id, requests(clients(name, email)), quote_lines(id, quantity, unit_price, line_type, sourcing, external_amount)",
+      "id, number, status, vat_rate, valid_until, public_token, created_at, request_id, requests(title, clients(name, email)), quote_lines(id, quantity, unit_price, line_type, sourcing, external_amount)",
     )
     .eq("id", quoteId)
     .maybeSingle();
@@ -35,7 +37,8 @@ export async function sendQuote(quoteId: string): Promise<SendQuoteResult> {
     return { error: `Nog ${open} ${open === 1 ? "lijn" : "lijnen"} zonder prijs. Vul ze in of zet ze op pro memorie.` };
   }
 
-  const client = (quote.requests as unknown as { clients: { name: string; email: string } | null } | null)?.clients;
+  const req = quote.requests as unknown as { title: string; clients: { name: string; email: string } | null } | null;
+  const client = req?.clients;
   if (!client?.email) return { error: "De klant heeft geen e-mailadres." };
 
   // Snapshot of the rounded total, so later changes to prices or settings never move a sent quote.
@@ -56,11 +59,27 @@ export async function sendQuote(quoteId: string): Promise<SendQuoteResult> {
   const res = await sendEmail({
     to: client.email,
     subject: `Uw offerte ${nr}`,
-    html: emailHtml(
-      company,
-      `<p>Beste ${esc(client.name)},</p><p>Bedankt voor uw aanvraag. Uw offerte <strong>${esc(nr)}</strong> staat klaar. U kan ze online bekijken en er meteen op antwoorden.</p>`,
-      { label: "Offerte bekijken", href: link },
-    ),
+    ...buildEmail(company, {
+      preheader: `Uw offerte ${nr} staat klaar: ${eur.format(totals.incl)} incl. btw. Bekijk en beantwoord ze online.`,
+      kicker: `Offerte ${nr}`,
+      title: "Uw offerte staat klaar",
+      greeting: `Beste ${client.name},`,
+      paragraphs: [
+        `Bedankt voor uw aanvraag${req?.title ? ` voor ${req.title}` : ""}. We hebben uw offerte met zorg opgemaakt.`,
+        "Via de knop hieronder bekijkt u de volledige offerte. U kan ze daar meteen goedkeuren, een vraag stellen of een aanpassing vragen.",
+      ],
+      highlight: {
+        label: "Totaal incl. btw",
+        value: eur.format(totals.incl),
+        sub: `${eur.format(totals.exclRounded)} excl. btw · btw ${Number(quote.vat_rate)}%`,
+      },
+      facts: [
+        { label: "Offertenummer", value: nr },
+        ...(quote.valid_until ? [{ label: "Geldig tot", value: validFmt.format(new Date(quote.valid_until)) }] : []),
+      ],
+      button: { label: "Offerte bekijken", href: link },
+      note: "Hebt u vragen? Antwoord gewoon op deze e-mail of gebruik de knop \"Ik heb een vraag\" bij de offerte.",
+    }),
     fromName: company.name,
     idempotencyKey: `quote-sent/${quoteId}`,
   });
