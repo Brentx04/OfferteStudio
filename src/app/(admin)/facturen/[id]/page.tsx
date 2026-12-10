@@ -21,6 +21,8 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
   const { invoice, doc } = loaded;
   const editable = invoice.status === "created";
   const client = invoice.client;
+  const vordering = invoice.kind === "vordering";
+  const statementHref = invoice.project && invoice.statement ? `/projecten/${invoice.project.id}/vorderingsstaten/${invoice.statement.id}` : null;
 
   return (
     <div className={ui.page}>
@@ -28,7 +30,11 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
         back={{ href: "/facturen", label: "Facturen" }}
         title={`Factuur ${invoice.number}`}
         badge={<InvoiceStatusBadge status={invoice.status} />}
-        description={`Voorschot ${invoice.percentage}% op offerte ${invoice.quoteNumber} voor ${client?.name ?? "de klant"}.`}
+        description={
+          vordering
+            ? `Factuur uit ${invoice.statement?.label ?? "een vorderingsstaat"}${invoice.project ? ` van project ${invoice.project.name}` : ""} voor ${client?.name ?? "de klant"}.`
+            : `Voorschot ${invoice.percentage}% op offerte ${invoice.quoteNumber} voor ${client?.name ?? "de klant"}.`
+        }
       />
 
       <div className={styles.layout}>
@@ -63,11 +69,23 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             <div className={`${styles.row} ${styles.rowTotal}`}><span>Te betalen incl. btw</span><span>{eur.format(invoice.incl)}</span></div>
           </div>
 
-          <InvoiceActions id={invoice.id} status={invoice.status} hasEmail={!!client?.email} link={`${appUrl()}/q/${invoice.publicToken}/factuur`} />
+          <InvoiceActions
+            id={invoice.id}
+            status={invoice.status}
+            hasEmail={!!client?.email}
+            link={invoice.publicToken ? `${appUrl()}/q/${invoice.publicToken}/factuur` : undefined}
+          />
 
           <div className={styles.block}>
             <PreviewLink href={`/facturen/${invoice.id}/voorbeeld`} />
-            <ButtonLink href={`/offertes/${invoice.quoteId}`} variant="ghost">Bekijk offerte</ButtonLink>
+            {invoice.quoteId && <ButtonLink href={`/offertes/${invoice.quoteId}`} variant="ghost">Bekijk offerte</ButtonLink>}
+            {vordering && statementHref && invoice.project && (
+              <>
+                <ButtonLink href={`${statementHref}/afdruk`} variant="secondary">Vorderingsstaat als bijlage (PDF)</ButtonLink>
+                <ButtonLink href={statementHref} variant="ghost">Bekijk vorderingsstaat</ButtonLink>
+                <ButtonLink href={`/projecten/${invoice.project.id}`} variant="ghost">Bekijk project</ButtonLink>
+              </>
+            )}
           </div>
         </aside>
       </div>

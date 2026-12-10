@@ -1,0 +1,23 @@
+.paper { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-4); }
+.title { margin: 0; font-size: var(--text-2xl, 1.5rem); font-weight: 500; }
+.meta { margin: var(--space-1) 0 0; color: var(--text-secondary); }
+.company { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--text-sm); color: var(--text-secondary); text-align: right; }
+.company strong { color: var(--foreground); font-weight: 500; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin: 0; font-size: var(--text-sm); }
+.facts dt { color: var(--text-secondary); }
+.facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+.sign { display: none; }
+
+@media (max-width: 720px) {
+  .facts { grid-template-columns: minmax(0, 1fr); }
+  .company { align-items: flex-start; text-align: left; }
+}
+
+@page { size: A4 landscape; }
+@media print {
+  /* Paper is always light, also when the screen theme is dark. */
+  .paper { --surface: #fff; --surface-muted: #f4f4f5; --foreground: #000; --text-secondary: #444; --border: #bbb; --border-subtle: #ddd; --border-strong: #888; --warning: #8a5a00; border: 0; border-radius: 0; padding: 10mm; background: #fff; color: #000; }
+  .sign { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20mm; margin-top: 10mm; break-inside: avoid; }
+  .sign div { border-top: 1px solid #000; padding-top: 2mm; font-size: 9pt; min-height: 22mm; }
+}

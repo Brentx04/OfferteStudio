@@ -1,0 +1,9 @@
+/* The client's real logo has black letters on a transparent background, so on dark surfaces it sits on a light plate. */
+.image { display: block; object-fit: contain; }
+:global(:root[data-theme="dark"]) .image {
+  /* Pure white so the plate disappears on the white paper of quote and invoice documents. */
+  background: oklch(100% 0 0);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  box-sizing: content-box;
+}

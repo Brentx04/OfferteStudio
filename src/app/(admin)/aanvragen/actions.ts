@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { isMissingWorkTypes, parseWorkTypes } from "@/lib/work-types";
 
 export type ActionResult = { ok?: true; error?: string };
 
@@ -39,15 +40,28 @@ export async function createRequest(formData: FormData): Promise<ActionResult> {
     clientId = created.id;
   }
 
-  const { error } = await supabase.from("requests").insert({
-    client_id: clientId,
-    title,
-    notes: s("notes") || null,
-    position: Date.now(),
-  });
+  const row = { client_id: clientId, title, notes: s("notes") || null, position: Date.now() };
+  let { error } = await supabase.from("requests").insert({ ...row, work_types: parseWorkTypes(formData.getAll("work_types").map(String)) });
+  // Before migration 20261209120000 the column is missing: save the request without it.
+  if (isMissingWorkTypes(error)) ({ error } = await supabase.from("requests").insert(row));
   if (error) return { error: "De aanvraag kon niet worden opgeslagen." };
 
   revalidatePath("/aanvragen");
+  return { ok: true };
+}
+
+export async function updateWorkTypes(requestId: string, types: string[]): Promise<ActionResult> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Je bent niet ingelogd." };
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(requestId)) return { error: "Soort werk opslaan is mislukt." };
+
+  const { error } = await supabase.from("requests").update({ work_types: parseWorkTypes(Array.isArray(types) ? types.map(String) : []) }).eq("id", requestId);
+  if (isMissingWorkTypes(error)) return { error: "Soort werk werkt pas na de databasemigratie van 9 december." };
+  if (error) return { error: "Soort werk opslaan is mislukt." };
+
+  revalidatePath("/aanvragen");
+  revalidatePath("/pipeline");
   return { ok: true };
 }
 
@@ -60,7 +74,7 @@ export async function createQuote(requestId: string) {
 
   const { data: settings } = await supabase
     .from("company_settings")
-    .select("default_vat_rate, quote_validity_days")
+    .select("default_vat_rate, quote_validity_days, margin_materiaal, margin_arbeid, margin_onderaanneming, margin_materieel")
     .maybeSingle();
 
   const validUntil = new Date();
@@ -72,6 +86,11 @@ export async function createQuote(requestId: string) {
       request_id: requestId,
       vat_rate: settings?.default_vat_rate ?? 21,
       valid_until: validUntil.toISOString().slice(0, 10),
+      created_by: user.id,
+      margin_materiaal: settings?.margin_materiaal ?? null,
+      margin_arbeid: settings?.margin_arbeid ?? null,
+      margin_onderaanneming: settings?.margin_onderaanneming ?? null,
+      margin_materieel: settings?.margin_materieel ?? null,
     })
     .select("id")
     .single();

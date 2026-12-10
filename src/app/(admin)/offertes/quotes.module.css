@@ -1,0 +1,36 @@
+.root { display: flex; flex-direction: column; gap: var(--space-6); min-width: 0; }
+
+.tableWrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); overflow-x: auto; min-width: 0; }
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.table th { text-align: left; font-weight: 500; color: var(--text-secondary); background: var(--surface-muted); padding: var(--space-3) var(--space-4); white-space: nowrap; }
+.table td { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); vertical-align: middle; min-width: 0; }
+.table th.num, .table td.num { text-align: right; }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row { position: relative; transition: background var(--duration-fast) var(--ease-standard); }
+.row:hover { background: var(--surface-muted); }
+.nowrap { white-space: nowrap; }
+.muted { color: var(--text-secondary); }
+.clip { max-width: 18rem; overflow-wrap: anywhere; }
+.version { color: var(--text-secondary); }
+
+/* The number link stretches over the whole row so the row is one click target. */
+.link { font-weight: 500; color: inherit; text-decoration: none; }
+.link::after { content: ""; position: absolute; inset: 0; }
+
+/* Counts are dropped on phones so every status label fits. */
+@media (max-width: 600px) {
+  .count { display: none; }
+}
+
+/* On phones every row becomes a stacked card with labelled values. */
+@media (max-width: 860px) {
+  .tableWrap { overflow: visible; background: transparent; border: 0; }
+  .table, .table tbody, .table tr, .table td { display: block; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .row { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-3); }
+  .table td { border-top: 0; padding: var(--space-1) 0; display: flex; justify-content: space-between; gap: var(--space-4); text-align: right; }
+  .table td[data-label]::before { content: attr(data-label); color: var(--text-secondary); text-align: left; flex: none; }
+  .table td.first { font-size: var(--text-base); padding-bottom: var(--space-2); justify-content: flex-start; text-align: left; }
+  .table td.first::before { content: none; }
+  .clip { max-width: none; }
+}

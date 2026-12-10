@@ -2,12 +2,23 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { recalcQuote } from "@/lib/calc/server";
 
 export type ActionResult = { ok?: true; error?: string };
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
 // Quotes can only be edited while they are drafts.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Auth check plus UUID check; returns an error message or null.
+async function authError(supabase: Supabase, ...ids: string[]) {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return "Je bent niet ingelogd.";
+  if (!ids.every((id) => UUID.test(id))) return "Ongeldige aanvraag.";
+  return null;
+}
+
 async function draftQuoteId(supabase: Supabase, quoteId: string) {
   const { data } = await supabase.from("quotes").select("id, status").eq("id", quoteId).maybeSingle();
   return data?.status === "draft" ? data.id : null;
@@ -15,6 +26,8 @@ async function draftQuoteId(supabase: Supabase, quoteId: string) {
 
 export async function addQuoteLine(quoteId: string, componentId: string): Promise<ActionResult> {
   const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: "Je bent niet ingelogd." };
   if (!(await draftQuoteId(supabase, quoteId))) return { error: "Deze offerte kan niet meer aangepast worden." };
 
   const { data: comp } = await supabase
@@ -25,7 +38,8 @@ export async function addQuoteLine(quoteId: string, componentId: string): Promis
   if (!comp) return { error: "Component niet gevonden." };
 
   const atoms = [...comp.atoms].sort((a, b) => a.position - b.position);
-  // Snapshot: later price changes in the inventory never alter this quote.
+  // Snapshot: later price changes in the inventory never alter this quote. This is only a first
+  // value; recalcQuote below replaces it with the cost price plus the quote's margins.
   const unitPrice = Math.round(atoms.reduce((s, a) => s + Number(a.unit_price) * Number(a.quantity), 0) * 100) / 100;
 
   const { count } = await supabase.from("quote_lines").select("id", { count: "exact", head: true }).eq("quote_id", quoteId);
@@ -33,6 +47,7 @@ export async function addQuoteLine(quoteId: string, componentId: string): Promis
   const { error } = await supabase.from("quote_lines").insert({
     quote_id: quoteId,
     component_id: comp.id,
+    line_type: "component",
     name: comp.name,
     description: comp.description,
     quantity: 1,
@@ -42,6 +57,7 @@ export async function addQuoteLine(quoteId: string, componentId: string): Promis
   });
   if (error) return { error: "De regel kon niet toegevoegd worden." };
 
+  await recalcQuote(supabase, quoteId);
   revalidatePath(`/offertes/${quoteId}`);
   return { ok: true };
 }
@@ -49,15 +65,21 @@ export async function addQuoteLine(quoteId: string, componentId: string): Promis
 export async function updateLineQuantity(quoteId: string, lineId: string, quantity: number): Promise<ActionResult> {
   if (!Number.isFinite(quantity) || quantity <= 0) return { error: "Aantal moet groter zijn dan 0." };
   const supabase = await createClient();
+  const denied = await authError(supabase, quoteId, lineId);
+  if (denied) return { error: denied };
   if (!(await draftQuoteId(supabase, quoteId))) return { error: "Deze offerte kan niet meer aangepast worden." };
   const { error } = await supabase.from("quote_lines").update({ quantity }).eq("id", lineId).eq("quote_id", quoteId);
   if (error) return { error: "Opslaan is mislukt." };
+  // External lines are priced as amount / quantity.
+  await recalcQuote(supabase, quoteId);
   revalidatePath(`/offertes/${quoteId}`);
   return { ok: true };
 }
 
 export async function removeLine(quoteId: string, lineId: string): Promise<ActionResult> {
   const supabase = await createClient();
+  const denied = await authError(supabase, quoteId, lineId);
+  if (denied) return { error: denied };
   if (!(await draftQuoteId(supabase, quoteId))) return { error: "Deze offerte kan niet meer aangepast worden." };
   const { error } = await supabase.from("quote_lines").delete().eq("id", lineId).eq("quote_id", quoteId);
   if (error) return { error: "Verwijderen is mislukt." };
@@ -75,6 +97,8 @@ export async function updateQuoteSettings(quoteId: string, formData: FormData): 
   const footer = String(formData.get("footer") ?? "").trim();
 
   const supabase = await createClient();
+  const denied = await authError(supabase, quoteId);
+  if (denied) return { error: denied };
   if (!(await draftQuoteId(supabase, quoteId))) return { error: "Deze offerte kan niet meer aangepast worden." };
   const { error } = await supabase
     .from("quotes")

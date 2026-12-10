@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { ClipboardList, Boxes, Inbox, Kanban, LogOut, Receipt, Settings } from "lucide-react";
+import { Boxes, BriefcaseBusiness, ClipboardList, FileText, Inbox, Kanban, LogOut, Receipt, Settings, Truck } from "lucide-react";
 import { getCompany } from "@/lib/company";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -13,7 +13,10 @@ const icon = { size: 18, strokeWidth: 1.75, "aria-hidden": true } as const;
 const nav = [
   { href: "/pipeline", label: "Pipeline", icon: <Kanban {...icon} /> },
   { href: "/aanvragen", label: "Aanvragen", icon: <ClipboardList {...icon} /> },
+  { href: "/offertes", label: "Offertes", icon: <FileText {...icon} /> },
+  { href: "/projecten", label: "Projecten", icon: <BriefcaseBusiness {...icon} /> },
   { href: "/componenten", label: "Componenten", icon: <Boxes {...icon} /> },
+  { href: "/leveranciers", label: "Leveranciers", icon: <Truck {...icon} /> },
   { href: "/inbox", label: "Inbox", icon: <Inbox {...icon} /> },
   { href: "/facturen", label: "Facturen", icon: <Receipt {...icon} /> },
   { href: "/instellingen", label: "Instellingen", icon: <Settings {...icon} /> },

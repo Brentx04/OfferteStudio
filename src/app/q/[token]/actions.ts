@@ -5,7 +5,8 @@ import { appUrl, emailHtml, esc, sendEmail } from "@/lib/email";
 import { getCompany } from "@/lib/company";
 import { loadInvoiceDocument } from "@/lib/invoice-data";
 import { invoiceEmail } from "@/lib/invoice-email";
-import { quoteNumber, quoteTotals, round2 } from "@/lib/money";
+import { quoteExclBasis, quoteNumber, round2 } from "@/lib/money";
+import { linkQuoteToProject } from "@/lib/progress";
 
 export type ClientActionResult = { ok?: true; error?: string };
 
@@ -21,7 +22,7 @@ async function load(token: string) {
   const [{ data: quote }, company] = await Promise.all([
     supabase
       .from("quotes")
-      .select("id, number, status, vat_rate, created_at, request_id, requests(title, clients(name, email)), quote_lines(quantity, unit_price)")
+      .select("id, number, status, vat_rate, total_excl_vat, created_at, request_id, requests(title, clients(name, email)), quote_lines(quantity, unit_price)")
       .eq("public_token", token)
       .maybeSingle(),
     getCompany(),
@@ -48,9 +49,14 @@ export async function approveQuote(token: string): Promise<ClientActionResult> {
 
   await supabase.from("requests").update({ status: "goedgekeurd" }).eq("id", quote.request_id);
 
+  // First approved quote of the request starts a project. Later ones become meerwerk of that project.
+  const linked = await linkQuoteToProject(supabase, { id: quote.id, request_id: quote.request_id, title: clientOf(quote)?.title ?? "Project" });
+  if (linked.error) console.error("[approve] project link failed", linked.error);
+
   // 10% invoice. One per quote (unique quote_id), so it can never be created twice.
-  const totals = quoteTotals(quote.quote_lines, quote.vat_rate);
-  const amount = round2(totals.excl * 0.1);
+  // Based on the rounded total the client sees (snapshot), not on the raw sum of the lines.
+  // A statement invoice (kind vordering) does not deduct this advance: business rule not decided yet.
+  const amount = round2(quoteExclBasis(quote as unknown as Parameters<typeof quoteExclBasis>[0]) * 0.1);
   const { data: invoice, error: invoiceError } = await supabase
     .from("invoices")
     .upsert(
@@ -60,6 +66,8 @@ export async function approveQuote(token: string): Promise<ClientActionResult> {
     .select("id, number")
     .maybeSingle();
   if (invoiceError) console.error("[approve] invoice upsert failed", invoiceError);
+  // The advance belongs to the project too (also when the invoice already existed).
+  if (linked.projectId) await supabase.from("invoices").update({ project_id: linked.projectId }).eq("quote_id", quote.id);
 
   await supabase.from("notifications").insert({
     type: "quote_approved",

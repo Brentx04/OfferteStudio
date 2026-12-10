@@ -1,0 +1,72 @@
+rij;positie;omschrijving;meetchar;eenheid;hoeveelheid_totaal;eenheidsprijs;opmerking
+8;70.01.102.;binneninstallatie - keuringen - huishoudelijke installaties/per installatie;FH;st;16;10.0;kolomverdeling 16/0/0/0
+10;70.01.202.;binneninstallatie - keuringen - niet-huishoudelijke installaties/per installatie;FH;st;2;;kolomverdeling 0/1/0/1
+11;70.01.300.;binneninstallatie - keuringen - werfkast & tijdelijke installaties;PM;;;;pro memorie, geen hoeveelheid
+12;70.02.;binneninstallatie - proefopstelling;PM;;;;pro memorie, geen hoeveelheid
+14;70.03.100.;binneninstallatie - uitvoeringsrichtlijnen - brandweerstand;PM;;;;pro memorie, geen hoeveelheid
+15;70.03.200.;binneninstallatie - uitvoeringsrichtlijnen - luchtdichtheid;PM;;;;pro memorie, geen hoeveelheid
+17;70.04.100.;binneninstallatie - nazorg - as-builtdossier;PM;;;;pro memorie, geen hoeveelheid
+18;70.04.300.;binneninstallatie - nazorg - opleiding gebruiker;PM;;;;pro memorie, geen hoeveelheid
+19;70.06.;binneninstallatie - grenzen van de aanneming;PM;;;;pro memorie, geen hoeveelheid
+22;70.11.100.;aansluitingen - ondergrondse aansluiting - coördinatie;FH;st;18;;kolomverdeling 16/1/0/1
+25;70.14.225.;aansluitingen - meterkasten - geschakeld/3F+N 400V 25A;FH;st;16;;kolomverdeling 16/0/0/0
+26;70.14.240.;aansluitingen - meterkasten - geschakeld/3F+N 400V 40A;FH;st;1;;kolomverdeling 0/1/0/0
+27;70.14.280.;aansluitingen - meterkasten - geschakeld/3F+N 400V 80A;FH;st;1;;kolomverdeling 0/0/0/1
+29;70.21.;aansluit- & verbindingskabels - ondergrondse aansluitkabel;PM;;;;pro memorie, geen hoeveelheid
+31;70.24.100.;aansluit- & verbindingskabels - verbindingskabels - XGB Cca 4x16 mm²;FH;m;240;;kolomverdeling 240/0/0/0
+32;70.24.200.;aansluit- & verbindingskabels - verbindingskabels - XGB Cca 4x35 mm²;FH;m;110;;kolomverdeling 0/25/0/85
+35;70.31.100.;verdeelkasten - huishoudelijk - hoofdverdeelkasten;FH;st;16;;kolomverdeling 16/0/0/0
+38;70.32.202.;verdeelkasten - niet-huishoudelijk - hoofdverdeelkasten/gemene delen 400V 40A;FH;st;1;;kolomverdeling 0/0/0/1
+39;70.32.203.;verdeelkasten - niet-huishoudelijk - hoofdverdeelkasten/handelsruimte 400V 25A;FH;st;1;;kolomverdeling 0/1/0/0
+42;70.41.100.;DIN-rail - stroombeveiliging - hoofdschakelaars;PM;;;;pro memorie, geen hoeveelheid
+43;70.41.200.;DIN-rail - stroombeveiliging - differentieelschakelaars;PM;;;;pro memorie, geen hoeveelheid
+44;70.41.300.;DIN-rail - stroombeveiliging - automatische schakelaars;PM;;;;pro memorie, geen hoeveelheid
+45;70.42.;DIN-rail - kWh-meters;PM;;;;pro memorie, geen hoeveelheid
+47;70.44.400.;DIN-rail - modulair schakelmateriaal - schakelklok;FH;st;2;;kolomverdeling 0/0/1/1
+49;70.51.;aarding - aardingslus;PM;;;;pro memorie, geen hoeveelheid
+50;70.52.;aarding - afzonderlijke aardverbindingen;VH;st;4;;kolomverdeling 0/0/0/4
+51;70.55.;aarding - hoofdequipotentiaalverbindingen;PM;;;;pro memorie, geen hoeveelheid
+53;70.61.;leidingen - inbouw kabelbuizen;PM;;;;pro memorie, geen hoeveelheid
+54;70.62.;leidingen - opbouw kabelbuizen;PM;;;;pro memorie, geen hoeveelheid
+56;70.64.001;leidingen - kabelgoten & -ladders/Sendzimir - 100 mm;FH;m;120;;kolomverdeling 0/0/70/50
+57;70.64.002;leidingen - kabelgoten & -ladders/Sendzimir - 200 mm;FH;m;60;;kolomverdeling 0/0/40/20
+58;70.65.;leidingen - wachtbuizen;PM;;;;pro memorie, geen hoeveelheid
+60;70.67.600.;leidingen - kabeldoorvoeren - brandwerend;PM;;;;pro memorie, geen hoeveelheid
+65;71.11.100.;contactdozen - inbouw enkel - standaard;FH;st;212;20.0;kolomverdeling 192/6/0/14
+66;71.11.200.;contactdozen - inbouw enkel - waterdicht;FH;st;28;;kolomverdeling 16/0/8/4
+68;71.12.100.;contactdozen - inbouw dubbel - standaard;FH;st;100;;kolomverdeling 96/4/0/0
+69;71.13.;contactdozen - inbouw viervoudig;FH;st;6;;kolomverdeling 0/6/0/0
+71;71.15.200.;contactdozen - opbouw dubbel - waterdicht;FH;st;8;;kolomverdeling 0/0/6/2
+73;71.21.;huishoudelijke voedingen - HVAC;FH;st;16;;kolomverdeling 16/0/0/0
+75;71.25.200.;huishoudelijke voedingen - keuken - inbouwkookplaat;FH;st;16;;kolomverdeling 16/0/0/0
+76;71.25.300.;huishoudelijke voedingen - keuken - dampkap;PM;;;;pro memorie, geen hoeveelheid
+77;71.25.400.;huishoudelijke voedingen - keuken - inbouwoven;FH;st;16;;kolomverdeling 16/0/0/0
+78;71.25.600.;huishoudelijke voedingen - keuken - vaatwasmachine;FH;st;16;;kolomverdeling 16/0/0/0
+79;71.26.;huishoudelijke voedingen - wasmachine & droogkast;FH;st;16;;kolomverdeling 16/0/0/0
+80;71.27.;huishoudelijke voedingen - laadpalen;PM;;;;pro memorie, geen hoeveelheid
+82;71.32.;collectieve voedingen - PV/AC-circuit;FH;st;1;;kolomverdeling 0/0/0/1
+83;71.33.;collectieve voedingen - liftinstallatie;FH;st;1;;kolomverdeling 0/0/0/1
+86;71.41.100.;schakelaars - enkelpolig - inbouw standaard;FH;st;118;30.0;kolomverdeling 96/4/6/12
+88;71.43.100.;schakelaars - wissel - inbouw standaard;FH;st;64;;kolomverdeling 48/0/0/16
+89;71.44.;schakelaars - kruis;FH;st;6;;kolomverdeling 0/0/0/6
+91;71.45.100.;schakelaars - dimmers - universeel;FH;st;18;;kolomverdeling 16/2/0/0
+92;71.47.;schakelaars - bewegingsmelders;FH;st;42;;kolomverdeling 0/2/18/22
+96;72.11.;verlichting - lichtpunten - plafond;FH;st;328;50.0;kolomverdeling 320/8/0/0
+97;72.12.;verlichting - lichtpunten - wand;FH;st;100;;kolomverdeling 96/4/0/0
+99;72.21.;verlichting - armaturen - inbouw LED paneel 600x600;FH;st;36;;kolomverdeling 0/16/0/20
+100;72.22.;verlichting - armaturen - opbouw LED armatuur gang;FH;st;62;;kolomverdeling 0/0/24/38
+101;72.23.;verlichting - armaturen - buitenverlichting wand;FH;st;22;;kolomverdeling 16/0/2/4
+103;72.31.;verlichting - noodverlichting - autonoom armatuur;FH;st;48;;kolomverdeling 0/4/18/26
+104;72.32.;verlichting - noodverlichting - pictogrammen;FH;st;22;;kolomverdeling 0/2/8/12
+105;72.33.;verlichting - noodverlichting - centrale;PM;;;;pro memorie, geen hoeveelheid
+108;73.11.;videofonie - buitenpost;FH;st;2;;kolomverdeling 0/0/0/2
+109;73.12.;videofonie - binnenpost;FH;st;17;;kolomverdeling 16/1/0/0
+110;73.13.;videofonie - voeding & verdeler;FH;st;3;;kolomverdeling 0/0/0/3
+112;73.21.;toegangscontrole - badgelezer;FH;st;5;;kolomverdeling 0/0/2/3
+113;73.22.;toegangscontrole - elektrisch slot;FH;st;5;;kolomverdeling 0/0/2/3
+115;73.31.;branddetectie - centrale;FH;st;1;;kolomverdeling 0/0/0/1
+116;73.32.;branddetectie - rookmelders appartement;FH;st;68;;kolomverdeling 64/4/0/0
+117;73.33.;branddetectie - handmelders;FH;st;10;;kolomverdeling 0/1/4/5
+120;74.11.;data - datapunt;FH;st;54;40.0;kolomverdeling 48/2/0/4
+121;74.12.;data - TV/coax aansluiting;FH;st;33;;kolomverdeling 32/1/0/0
+122;74.20.;data - patchkast;FH;st;1;;kolomverdeling 0/0/0/1

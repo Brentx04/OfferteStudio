@@ -3,12 +3,15 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/arc/button/button";
+import { Checkbox } from "@/components/arc/checkbox/checkbox";
 import { Input } from "@/components/arc/input/input";
 import { Textarea } from "@/components/arc/textarea/textarea";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/arc/dialog/dialog";
 import { useToastStack } from "@/components/arc/toast-stack/toast-stack";
 import ui from "@/components/ui/ui.module.css";
+import { WORK_TYPES } from "@/lib/work-types";
 import { createRequest } from "./actions";
+import s from "./requests.module.css";
 
 export function NewRequestDialog() {
   const [open, setOpen] = useState(false);
@@ -43,6 +46,14 @@ export function NewRequestDialog() {
             <Input label="BTW-nummer" name="client_vat" />
           </div>
           <Input label="Adres" name="client_address" />
+          <fieldset className={s.types}>
+            <legend className={s.typesLegend}>Soort werk</legend>
+            <div className={s.typesGrid}>
+              {WORK_TYPES.map((t) => (
+                <Checkbox key={t.value} name="work_types" value={t.value} label={t.label} />
+              ))}
+            </div>
+          </fieldset>
           <Textarea label="Notities" name="notes" description="Wat vraagt de klant? Enkel zichtbaar voor u." />
           {error && <p role="alert" className={ui.error}>{error}</p>}
           <div className={ui.formActions}>

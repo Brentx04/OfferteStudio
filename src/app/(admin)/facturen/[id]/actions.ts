@@ -67,6 +67,8 @@ export async function sendInvoice(id: string): Promise<{ ok?: true; error?: stri
   if (!loaded) return { error: "Factuur niet gevonden." };
   const { invoice } = loaded;
   if (invoice.status === "paid") return { error: "Deze factuur is al betaald." };
+  // A statement invoice has no public client page yet: it is sent by hand (see markInvoiceSent).
+  if (invoice.kind === "vordering" || !invoice.publicToken) return { error: "Deze factuur heeft geen klantlink. Download de PDF en verstuur ze zelf." };
   if (!invoice.client?.email) return { error: "De klant heeft geen e-mailadres." };
 
   const company = await getCompany();
@@ -124,6 +126,27 @@ export async function markInvoicePaid(id: string): Promise<{ ok?: true; error?: 
   const { data, error } = await supabase.from("invoices").update({ status: "paid" }).eq("id", id).in("status", ["created", "sent"]).select("id");
   if (error) return { error: "Opslaan is mislukt." };
   if (!data || data.length === 0) return { error: "Deze factuur is al betaald." };
+
+  refresh(id);
+  return { ok: true };
+}
+
+// For invoices that are sent outside the app (statement invoices): record that it went out.
+export async function markInvoiceSent(id: string): Promise<{ ok?: true; error?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "Je bent niet ingelogd." };
+
+  const { data, error } = await supabase
+    .from("invoices")
+    .update({ status: "sent", sent_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "created")
+    .select("id");
+  if (error) return { error: "Opslaan is mislukt." };
+  if (!data || data.length === 0) return { error: "Deze factuur is al verstuurd of betaald." };
 
   refresh(id);
   return { ok: true };

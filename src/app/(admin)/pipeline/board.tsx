@@ -40,6 +40,7 @@ export type BoardCard = {
   id: string;
   title: string;
   client: string;
+  workTypes: string[];
   status: string;
   position: number;
   quote: { number: string; status: string; total: string } | null;
@@ -96,7 +97,7 @@ export function Board({ cards }: { cards: BoardCard[] }) {
   const visible = useMemo<Columns>(() => {
     if (!searching) return cols;
     const out: Columns = {};
-    for (const k of Object.keys(cols)) out[k] = cols[k].filter((id) => matchesQuery(query, [byId[id]?.client, byId[id]?.title, byId[id]?.quote?.number]));
+    for (const k of Object.keys(cols)) out[k] = cols[k].filter((id) => matchesQuery(query, [byId[id]?.client, byId[id]?.title, byId[id]?.quote?.number, ...(byId[id]?.workTypes ?? [])]));
     return out;
   }, [cols, byId, query, searching]);
   const matchCount = PIPELINE.reduce((n, p) => n + visible[p.status].length, 0);
@@ -177,7 +178,7 @@ export function Board({ cards }: { cards: BoardCard[] }) {
     const blank = q.trim() === "";
     setSelected((prev) => {
       if (prev.size === 0 || blank) return prev;
-      const keep = new Set([...prev].filter((id) => matchesQuery(q, [byId[id]?.client, byId[id]?.title, byId[id]?.quote?.number])));
+      const keep = new Set([...prev].filter((id) => matchesQuery(q, [byId[id]?.client, byId[id]?.title, byId[id]?.quote?.number, ...(byId[id]?.workTypes ?? [])])));
       return keep.size === prev.size ? prev : keep;
     });
   }
@@ -243,7 +244,7 @@ export function Board({ cards }: { cards: BoardCard[] }) {
       }}
     >
       <ListToolbar count={searching ? (matchCount === 1 ? "1 aanvraag gevonden" : `${matchCount} aanvragen gevonden`) : undefined}>
-        <SearchField label="Zoek in pipeline" placeholder="Klant, titel of offertenummer" value={query} onValueChange={changeQuery} />
+        <SearchField label="Zoek in pipeline" placeholder="Klant, titel, soort werk of offertenummer" value={query} onValueChange={changeQuery} />
       </ListToolbar>
       {searching && <p className={styles.hint}>Slepen kan weer zodra de zoekopdracht leeg is. Selecteer aanvragen om ze te verplaatsen.</p>}
       <p className={styles.srOnly} aria-live="polite">{announce}</p>
@@ -380,6 +381,7 @@ function CardView({ card, overlay, pick, selected, still }: { card: BoardCard; o
         {pick}
       </div>
       <span className={styles.client}>{card.client}</span>
+      {card.workTypes.length > 0 && <span className={styles.types}>{card.workTypes.join(" · ")}</span>}
       <div className={styles.quoteRow}>
         {card.quote ? (
           <>

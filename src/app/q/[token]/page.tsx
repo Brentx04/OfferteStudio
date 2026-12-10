@@ -3,11 +3,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadQuoteDocument } from "@/lib/quote-data";
-import { QuoteDocument } from "@/components/document/quote-document";
+import { QuoteDocument, documentTotals } from "@/components/document/quote-document";
 import { FitToWidth } from "@/components/ui/fit-to-width";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { eur, quoteTotals } from "@/lib/money";
+import { eur } from "@/lib/money";
 import { PAGE } from "@/lib/document";
 import { ClientActions } from "./client-actions";
 import styles from "./client.module.css";
@@ -32,7 +32,7 @@ async function Content({ params }: { params: PageProps<"/q/[token]">["params"] }
   if (!loaded || loaded.quote.status === "draft") notFound();
 
   const { doc, quote } = loaded;
-  const totals = quoteTotals(doc.lines, doc.vatRate);
+  const totals = documentTotals(doc);
 
   let invoiceHref: string | undefined;
   if (quote.status === "approved") {
@@ -67,8 +67,11 @@ async function Content({ params }: { params: PageProps<"/q/[token]">["params"] }
               <span className={styles.priceValue}>{eur.format(totals.incl)}</span>
             </div>
             <div className={styles.rows}>
-              <div className={styles.row}><span>Prijs excl. btw</span><span className={styles.rowValue}>{eur.format(totals.excl)}</span></div>
-              <div className={styles.row}><span>BTW {doc.vatRate}%</span><span className={styles.rowValue}>{eur.format(totals.vat)}</span></div>
+              <div className={styles.row}><span>Prijs excl. btw</span><span className={styles.rowValue}>{eur.format(totals.exclRounded)}</span></div>
+              {totals.rounding !== 0 && (
+                <div className={styles.row}><span>Afronding inbegrepen</span><span className={styles.rowValue}>{eur.format(totals.rounding)}</span></div>
+              )}
+              <div className={styles.row}><span>BTW{doc.vatRate}%</span><span className={styles.rowValue}>{eur.format(totals.vat)}</span></div>
             </div>
             {doc.validUntil && <p className={styles.valid}>Geldig tot {dateFmt.format(new Date(doc.validUntil))}.</p>}
             <ClientActions token={token} status={quote.status} invoiceHref={invoiceHref} />

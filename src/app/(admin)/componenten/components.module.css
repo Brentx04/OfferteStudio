@@ -30,12 +30,77 @@
   .table td:nth-child(1) { grid-column: 1; grid-row: 1; overflow-wrap: anywhere; }
   .table td:nth-child(2) { grid-column: 2; grid-row: 1; text-align: right; }
   .table td:nth-child(3) { grid-column: 1; grid-row: 2; text-align: left !important; color: var(--text-secondary); }
-  .table td:nth-child(3)::before { content: "Aantal: "; }
+  .table td:nth-child(3)::before { content: "Hoeveelheid: "; }
   .table td:nth-child(4) { grid-column: 2; grid-row: 2; }
 }
 
 .atomsFieldset { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .atomsLegend { font-weight: 500; margin-bottom: var(--space-1); }
 .atomsHint { margin: 0; }
-.atomRow { display: grid; grid-template-columns: minmax(0, 1fr) 84px 104px 40px; gap: var(--space-3); align-items: end; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); }
-.atomRow > :first-child { grid-column: 1 / -1; }
+
+.sub { display: block; color: var(--text-secondary); font-size: var(--text-xs); }
+
+/* New component dialog: quick atom rows */
+.quickRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 40px; gap: var(--space-3); align-items: end; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); }
+.quickRow > :nth-child(4) { grid-column: 2 / span 2; }
+.quickRow > :nth-child(8) { grid-column: 4; grid-row: 1; }
+@media (max-width: 600px) {
+  .quickRow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .quickRow > :nth-child(4) { grid-column: 1 / -1; grid-row: 2; }
+  .quickRow > :nth-child(8) { grid-column: 2; grid-row: 1; justify-self: end; }
+  .quickRow > :nth-child(7) { grid-column: 1 / -1; }
+  .quickRow > :nth-child(5) { grid-column: 1; }
+  .quickRow > :nth-child(6) { grid-column: 2; }
+}
+
+/* Detail page */
+.editor { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+.summary { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-surface); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); }
+.summaryGrid { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-4); font-variant-numeric: tabular-nums; }
+.summaryItem { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.summaryItem dt { color: var(--text-secondary); font-size: var(--text-sm); }
+.summaryItem dd { margin: 0; font-size: var(--text-lg); font-weight: 500; }
+.summaryStrong dd { font-size: var(--text-xl); }
+.sectionActions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+
+.atomList { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); }
+.atomList > * + * { border-top: 1px solid var(--border-subtle); }
+.atomBlock { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); min-width: 0; }
+.atomTop { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-3); align-items: end; }
+.atomNums { display: grid; grid-template-columns: 120px 100px minmax(0, 1fr) 140px; gap: var(--space-3); align-items: start; }
+.atomSupplier { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; }
+.atomButtons { align-self: end; min-height: var(--control-height-md); align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.fixedPrice, .lineTotal, .linked { display: grid; align-content: start; min-width: 0; font-variant-numeric: tabular-nums; }
+.fixedLabel { margin-bottom: var(--space-2); color: var(--foreground); font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-body); }
+.fixedValue { display: flex; align-items: center; min-height: var(--control-height-md); font-weight: 500; overflow-wrap: anywhere; }
+.lineTotal { text-align: right; }
+.lineTotal .fixedValue { justify-content: flex-end; }
+
+.kids { display: flex; flex-direction: column; gap: var(--space-3); }
+.kidRow { display: grid; grid-template-columns: minmax(0, 1fr) 110px 110px auto; gap: var(--space-3); align-items: end; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); }
+.kidName { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; padding-bottom: var(--space-2); overflow-wrap: anywhere; }
+.kidName a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.kidTotal { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; padding-bottom: var(--space-2); }
+.kidAdd { display: grid; grid-template-columns: minmax(0, 1fr) 110px auto; gap: var(--space-3); align-items: end; }
+
+.hits { display: flex; flex-direction: column; gap: var(--space-1); max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
+.hit { all: unset; box-sizing: border-box; display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-3); border-radius: var(--radius-control); cursor: pointer; width: 100%; }
+.hit:hover { background: var(--surface-muted); }
+.hitMain { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
+.hitPrice { display: flex; flex-direction: column; align-items: flex-end; flex: none; font-variant-numeric: tabular-nums; text-align: right; }
+
+.saveBar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; background: var(--background); border-top: 1px solid var(--border-subtle); }
+.saveText { min-width: 0; font-size: var(--text-sm); color: var(--text-secondary); }
+
+@media (max-width: 720px) {
+  .atomTop { grid-template-columns: minmax(0, 1fr); }
+  .atomNums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .atomSupplier { grid-template-columns: minmax(0, 1fr); }
+  .lineTotal { text-align: left; }
+  .lineTotal .fixedValue { justify-content: flex-start; }
+  .kidRow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .kidName { grid-column: 1 / -1; padding-bottom: 0; }
+  .kidAdd { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .kidAdd > :first-child { grid-column: 1 / -1; }
+  .saveBar > button { flex: 1 1 auto; }
+}

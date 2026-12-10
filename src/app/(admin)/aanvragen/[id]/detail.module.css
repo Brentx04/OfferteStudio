@@ -8,7 +8,19 @@
 @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); } }
 .status { display: flex; flex-direction: column; gap: var(--space-1); min-width: 12rem; }
 @media (max-width: 600px) { .status { min-width: 0; width: 100%; } }
+.types { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.typesLegend { padding: 0; margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: 500; }
+.typesGrid { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); }
 .invRow { flex-wrap: wrap; }
 .invNumber { white-space: nowrap; overflow-wrap: normal; }
 .invEnd { flex-wrap: wrap; min-width: 0; margin-left: auto; }
 @media (max-width: 600px) { .invRow { flex-direction: column; align-items: flex-start; } .invEnd { margin-left: 0; width: 100%; justify-content: space-between; } }
+.docs { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.docList { list-style: none; margin: 0; padding: 0; }
+.docRow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) var(--space-6); min-width: 0; }
+.docMain { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.docEnd { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); flex: none; }
+@media (max-width: 600px) {
+  .docRow { flex-direction: column; align-items: stretch; padding: var(--space-4); }
+  .docEnd { justify-content: flex-start; }
+}

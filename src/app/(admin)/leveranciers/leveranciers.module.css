@@ -1,0 +1,40 @@
+.status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-surface); padding: var(--space-5) var(--space-6); min-width: 0; }
+.statusText { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1 1 280px; }
+.statusTitle { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--text-base); font-weight: 500; }
+.statusHint { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); }
+.statusActions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.tabs { overflow-x: auto; }
+
+.tableWrap { overflow-x: auto; overscroll-behavior-x: contain; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); }
+.table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; min-width: 760px; }
+.table th { text-align: left; font-weight: 400; color: var(--text-secondary); padding: var(--space-3) var(--space-4); white-space: nowrap; }
+.table td { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); vertical-align: middle; overflow-wrap: anywhere; }
+.right { text-align: right !important; }
+.nowrap { white-space: nowrap; }
+.number { color: var(--text-secondary); white-space: nowrap; }
+.more { display: flex; justify-content: center; }
+
+/* At phone width each article becomes a card-like row: number and price, description, then the details. */
+@media (max-width: 640px) {
+  .table { min-width: 0; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .table, .table tbody { display: block; }
+  .table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); }
+  .table tr:first-child { border-top: 0; }
+  .table td { border-top: 0; padding: 0; text-align: left !important; }
+  .table td[data-label="Artikelnummer"] { grid-column: 1; grid-row: 1; }
+  .table td[data-label="Prijs"] { grid-column: 2; grid-row: 1; text-align: right !important; }
+  .table td[data-label="Omschrijving"] { grid-column: 1 / -1; grid-row: 2; }
+  .table td[data-label="Fabrikant"], .table td[data-label="Eenheid"], .table td[data-label="Prijsdatum"], .table td[data-label="Gebruikt in"] { grid-column: 1 / -1; color: var(--text-secondary); }
+  .table td[data-label="Fabrikant"]::before, .table td[data-label="Eenheid"]::before, .table td[data-label="Prijsdatum"]::before { content: attr(data-label) ": "; }
+}
+
+.dropNote { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); }
+.previewWrap { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-control); }
+.previewTable { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; min-width: 480px; }
+.previewTable th { position: sticky; top: 0; background: var(--surface-muted); text-align: left; font-weight: 400; color: var(--text-secondary); padding: var(--space-2) var(--space-3); }
+.previewTable td { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
+.skipped { margin: 0; padding-left: var(--space-5); color: var(--text-secondary); font-size: var(--text-sm); max-height: 120px; overflow: auto; }
+.summary { margin: 0; font-size: var(--text-sm); }
+.priceEdit { display: flex; justify-content: flex-end; width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) { .priceEdit { justify-content: flex-end; } }

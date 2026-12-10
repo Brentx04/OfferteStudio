@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronRight } from "lucide-react";
+import { Badge } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";
 import { Checkbox } from "@/components/arc/checkbox/checkbox";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
@@ -15,6 +16,7 @@ import { RequestStatusBadge } from "@/components/ui/status-badge";
 import ui from "@/components/ui/ui.module.css";
 import { PIPELINE, statusLabel, type PipelineStatus } from "@/lib/pipeline";
 import { matchesQuery } from "@/lib/search";
+import { WORK_TYPES, workTypeLabel } from "@/lib/work-types";
 import { moveRequests } from "../pipeline/actions";
 import s from "./requests.module.css";
 
@@ -23,23 +25,26 @@ export type RequestRow = {
   title: string;
   status: string;
   createdAt: string;
+  workTypes: string[];
   clientName: string;
   clientEmail: string;
   quotes: string[];
 };
 
-type Filters = { q: string; status: string };
+type Filters = { q: string; status: string; type: string };
 
-const DEFAULTS: Filters = { q: "", status: "all" };
+const DEFAULTS: Filters = { q: "", status: "all", type: "all" };
 
 // Fixed zone so server and client print the same day.
 const dateFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Brussels" });
 
 function parse(params: URLSearchParams): Filters {
   const status = params.get("status") ?? "";
+  const type = params.get("type") ?? "";
   return {
     q: params.get("q") ?? "",
     status: PIPELINE.some((p) => p.status === status) ? status : DEFAULTS.status,
+    type: WORK_TYPES.some((t) => t.value === type) ? type : DEFAULTS.type,
   };
 }
 
@@ -48,6 +53,7 @@ function writeUrl(f: Filters) {
   const params = new URLSearchParams();
   if (f.q) params.set("q", f.q);
   if (f.status !== DEFAULTS.status) params.set("status", f.status);
+  if (f.type !== DEFAULTS.type) params.set("type", f.type);
   const qs = params.toString();
   window.history.replaceState(window.history.state, "", qs ? `?${qs}` : window.location.pathname);
 }
@@ -58,7 +64,8 @@ function visibleFor(rows: RequestRow[], f: Filters) {
   return rows.filter(
     (r) =>
       (f.status === "all" || r.status === f.status) &&
-      matchesQuery(f.q, [r.title, r.clientName, r.clientEmail, ...r.quotes]),
+      (f.type === "all" || r.workTypes.includes(f.type)) &&
+      matchesQuery(f.q, [r.title, r.clientName, r.clientEmail, ...r.quotes, ...r.workTypes.map(workTypeLabel)]),
   );
 }
 
@@ -98,6 +105,15 @@ export function RequestList({ rows }: { rows: RequestRow[] }) {
     ],
     [counts],
   );
+
+  const typeOptions = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const r of rows) for (const t of r.workTypes) map.set(t, (map.get(t) ?? 0) + 1);
+    return [
+      { value: "all", label: "Alle soorten" },
+      ...WORK_TYPES.map((t) => ({ value: t.value, label: `${t.label} (${map.get(t.value) ?? 0})` })),
+    ];
+  }, [rows]);
 
   function prune(ids: ReadonlySet<string>, list: RequestRow[]) {
     const keep = new Set(list.map((r) => r.id));
@@ -159,8 +175,9 @@ export function RequestList({ rows }: { rows: RequestRow[] }) {
   return (
     <div className={s.list} onKeyDown={(e) => { if (e.key === "Escape" && !e.defaultPrevented && picked.size > 0) setSelected(new Set()); }}>
       <ListToolbar count={countLabel(visible.length)}>
-        <SearchField label="Zoek aanvraag" placeholder="Titel, klant, e-mail of offerte" value={filters.q} onValueChange={(q) => update({ q })} />
+        <SearchField label="Zoek aanvraag" placeholder="Titel, klant, soort werk of offerte" value={filters.q} onValueChange={(q) => update({ q })} />
         <Select label="Status" options={statusOptions} value={filters.status} onValueChange={(status) => update({ status })} />
+        <Select label="Soort werk" options={typeOptions} value={filters.type} onValueChange={(type) => update({ type })} />
       </ListToolbar>
 
       {visible.length === 0 ? (
@@ -194,6 +211,11 @@ export function RequestList({ rows }: { rows: RequestRow[] }) {
                   <div className={ui.rowMain}>
                     <span className={ui.rowTitle}>{r.title}</span>
                     <span className={ui.rowMeta}>{meta}</span>
+                    {r.workTypes.length > 0 && (
+                      <span className={s.tags}>
+                        {r.workTypes.map((t) => <Badge key={t} size="sm">{workTypeLabel(t)}</Badge>)}
+                      </span>
+                    )}
                   </div>
                   <div className={s.end}>
                     <RequestStatusBadge status={r.status} />

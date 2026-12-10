@@ -1,0 +1,87 @@
+rij;positie (eigen of bovenliggende);omschrijving;aard;eenheid;hoeveelheid;eenheidsprijs;opmerking
+7;00.10;Algemeenheden - technische bepalingen;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+8;00.20;Algemeenheden - met betrekking tot de inschrijving;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+9;00.30;Opslag en verwerking van materialen;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+10;00.40;Algemeenheden - schade;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+13;03.10.1;Afbraakwerk AW01 - bestaande elektrische installatie kantoorvleugel;;G.P.;1;;
+15;03.20.1;Aanpassingswerken - behoud en aanpassing bestaand verdeelbord AP01;;G.P.;1;;
+16;03.50;Kap- en breekwerken, doorboringen en dichten van gaten;;G.P.;1;;
+19;04.40.1;Brandwerend afdichten van doorvoeren - type-oplossing;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+20;04.40.5;As-built dossier en keuringsdossier brandweer;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+24;70.10.01;Aansluiting laagspanning 3x400 V;;G.P.;1;;
+26;70.20.10;Algemene gegevens verdeelborden;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+27;70.20.20;Algemene gegevens apparatuur;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+29;70.21.01;HVB-K;F.H.;stuk;1;100.0;
+32;70.22.01;VB 0.1 / verdeelbord gelijkvloers - vleugel noord;F.H.;stuk;1;;
+33;70.22.01;VB 0.2 / verdeelbord gelijkvloers - vleugel zuid;F.H.;stuk;1;;
+35;70.22.02;VB 1.1 / verdeelbord verdieping 1;F.H.;stuk;1;;
+36;70.22.02;VB 1.2 / verdeelbord verdieping 1 - vergaderzalen;F.H.;stuk;1;;
+37;70.22.02;VB 2.1 / verdeelbord verdieping 2;F.H.;stuk;1;;
+39;70.22.03;VB T 1.1 / verdeelbord technieken dak;F.H.;stuk;1;;
+41;70.24.10;Power meters;F.H.;stuk;2;;
+42;70.24.20;kWh meters;F.H.;stuk;8;40.0;
+44;70.40.01;Controleren bestaande aardingslus;;G.P.;1;;
+45;70.41;Aarding - aardingslus;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+46;70.44;Hoofdbeschermingsgeleider;;G.P.;1;;
+47;70.45;Hoofdequipotentiaalverbindingen;;G.P.;1;;
+48;70.46;Bijkomende equipotentiaalverbindingen;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+53;70.50.01;HVB-K / VB 0.1;F.H.;m1;42;;
+54;70.50.01;HVB-K / VB 0.2;F.H.;m1;58;;
+55;70.50.01;HVB-K / VB 1.1;F.H.;m1;66;;
+56;70.50.01;HVB-K / VB 1.2;F.H.;m1;72;;
+57;70.50.01;HVB-K / VB 2.1;F.H.;m1;84;;
+58;70.50.01;HVB-K / VB T 1.1;F.H.;m1;96;;
+60;70.50.02;Kabelgoot Sendzimir 100 mm;F.H.;m1;180;;
+61;70.50.02;Kabelgoot Sendzimir 200 mm;F.H.;m1;95;;
+62;70.50.02;Kabelladder 300 mm;F.H.;m1;40;;
+63;70.50.03;Leidingen buizen inbouw;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+66;71.01;Schakelmateriaal inbouw;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+67;71.02;Schakelmateriaal opbouw;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+70;71.10.01;Enkele stopcontacten 16 A, inbouw;F.H.;stuk;210;10.0;
+71;71.10.01;Dubbele stopcontacten 16 A, inbouw;F.H.;stuk;145;20.0;
+72;71.10.01;Stopcontacten 16 A, inbouw, rood (noodnet);F.H.;stuk;18;;
+74;71.10.02;Enkele stopcontacten 16 A, opbouw;F.H.;stuk;14;;
+76;71.10.03;Vloerdoos 2x stopcontact + 2x data;F.H.;stuk;24;;
+78;71.20;Aansluitdozen monofasig;F.H.;stuk;36;;
+79;71.20;Aansluitdozen drie-fasig;F.H.;stuk;12;;
+82;71.30.01;Enkelpolige schakelaars;F.H.;stuk;60;;
+83;71.30.01;Wisselschakelaars;F.H.;stuk;28;30.0;
+84;71.30.01;Drukknoppen met verklikker;F.H.;stuk;22;;
+86;71.30.02;Bewegingsmelder plafond inbouw;F.H.;stuk;54;;
+87;71.30.03;Lichtregeling kantoren;F.H.;stuk;8;;
+91;72.10.01;Type A inbouw LED paneel 600x600 / 36 W, 4000 K;F.H.;stuk;160;;
+92;72.10.01;Type B opbouw LED lineair 1500 mm / 50 W, 4000 K;F.H.;stuk;45;;
+93;72.10.01;Type C downlight LED inbouw / 20 W, 3000 K;F.H.;stuk;85;;
+94;72.10.01;Type D wandarmatuur / 15 W, 3000 K;F.H.;stuk;12;;
+95;72.10.10;Lichtbeheerssysteem;;G.P.;1;;
+97;72.20;Noodarmatuur autonoom 1 uur / met zelftest;F.H.;stuk;58;;
+98;72.20;Pictogramarmatuur vluchtweg / met zelftest;F.H.;stuk;24;;
+100;72.30;Wandarmatuur buiten LED / IP 65, 3000 K;F.H.;stuk;14;;
+101;72.30;Lichtmast 4 m LED / parking;F.H.;stuk;6;;
+103;72.40;Aansluiting ventilatiegroep;F.H.;stuk;3;;
+104;72.40;Aansluiting liftinstallatie;;G.P.;1;;
+107;73.10.10;Videofooncentrale;;G.P.;1;;
+109;73.10.20;Deurstation videofonie / hoofdingang;F.H.;stuk;1;;
+110;73.10.20;Deurstation videofonie / neveningang;F.H.;stuk;1;;
+111;73.10.30;Binnenposten videofonie;F.H.;stuk;12;;
+112;73.10.60;Bekabeling videofoniesysteem;;G.P.;1;;
+113;73.10.70;Verbinden, programmeren en in dienst stellen;;G.P.;1;;
+114;73.20;Audio en TV;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+117;74.10.10;Patchkasten 19 inch;F.H.;stuk;2;;
+119;74.10.20;Dubbel datapunt kantoor;F.H.;stuk;120;;
+120;74.10.20;Enkel datapunt;F.H.;stuk;30;;
+121;74.10.20;Aansluiting WiFi-toegangspunt;F.H.;stuk;16;;
+122;74.20;Telefonie;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+124;77.10;Brandmeldcentrale;F.H.;stuk;1;;
+126;77.20;Optische rookmelder adresseerbaar;F.H.;stuk;92;;
+127;77.20;Handmelder adresseerbaar;F.H.;stuk;14;;
+128;77.20;Sirene met flits;F.H.;stuk;18;;
+129;77.30;Bekabeling en indienststelling;;G.P.;1;;
+132;78.10.10;Badgelezers;F.H.;stuk;6;;
+133;78.10.20;Controllers toegangscontrole;F.H.;stuk;2;;
+134;78.20;Inbraakdetectie;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+138;80.10.10;430 Wp per paneel / plat dak;F.H.;stuk;64;;
+140;80.10.20;Drie-fasige omvormer 25 kW;F.H.;stuk;1;;
+141;80.10.30;Bekabeling;P.M.;P.M.;;;pro memorie, geen hoeveelheid
+142;80.10.50;Netontkoppelkast;;G.P.;1;;
+143;80.20;Dakmontage;;G.P.;1;;

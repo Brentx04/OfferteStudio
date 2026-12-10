@@ -1,8 +1,10 @@
+import { isMissingWorkTypes } from "@/lib/work-types";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/arc/button/button";
+import { ButtonLink } from "@/components/ui/button-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
 import { InvoiceStatusBadge, QuoteStatusBadge, RequestStatusBadge } from "@/components/ui/status-badge";
@@ -10,10 +12,12 @@ import ui from "@/components/ui/ui.module.css";
 import { eur, invoiceNumber, quoteNumber, round2 } from "@/lib/money";
 import { createQuote } from "../actions";
 import styles from "./detail.module.css";
+import { Documents, type DossierDoc } from "./documents";
 import { StatusSelect } from "./status-select";
+import { WorkTypesEditor } from "./work-types-editor";
 
 type Req = {
-  id: string; title: string; notes: string | null; status: string;
+  id: string; title: string; notes: string | null; status: string; work_types: string[];
   clients: { name: string; email: string; phone: string | null; address: string | null; vat_number: string | null } | null;
   quotes: {
     id: string; number: number; status: string; created_at: string;
@@ -25,18 +29,40 @@ type Inv = { id: string; number: number; status: string; amount_excl_vat: number
 export default async function RequestPage({ params }: PageProps<"/aanvragen/[id]">) {
   const { id } = await params;
   const supabase = await createClient();
-  const { data: req } = await supabase
-    .from("requests")
-    .select("id, title, notes, status, clients(name, email, phone, address, vat_number), quotes(id, number, status, created_at, invoices(id, number, status, amount_excl_vat, vat_rate, created_at))")
-    .eq("id", id)
-    .maybeSingle<Req>();
+  const COLS = "id, title, notes, status, clients(name, email, phone, address, vat_number), quotes(id, number, status, created_at, invoices(id, number, status, amount_excl_vat, vat_rate, created_at))";
+  let { data: req, error } = await supabase.from("requests").select(`${COLS}, work_types`).eq("id", id).maybeSingle<Req>();
+  // Before migration 20261209120000 the column is missing: load the request without it.
+  const hasWorkTypes = !isMissingWorkTypes(error);
+  if (!hasWorkTypes) ({ data: req, error } = await supabase.from("requests").select(COLS).eq("id", id).maybeSingle<Req>());
   if (!req) notFound();
+
+  // Dossier documents. Before migration 20261210090000 the table is missing: hide the section.
+  const { data: docRows, error: docsError } = await supabase
+    .from("request_documents")
+    .select("id, kind, file_name, size_bytes, uploaded_at")
+    .eq("request_id", id)
+    .order("uploaded_at", { ascending: false });
+  const docs: DossierDoc[] = (docRows ?? []).map((d) => ({
+    id: d.id,
+    kind: d.kind,
+    file_name: d.file_name,
+    size_bytes: d.size_bytes,
+    date: new Date(d.uploaded_at).toLocaleDateString("nl-BE", { timeZone: "Europe/Brussels", day: "numeric", month: "short", year: "numeric" }),
+  }));
 
   const c = req.clients;
   const quotes = [...req.quotes].sort((a, b) => b.number - a.number);
-  const invoices = quotes
-    .flatMap((q) => (q.invoices ? (Array.isArray(q.invoices) ? q.invoices : [q.invoices]) : []))
-    .sort((a, b) => b.number - a.number);
+  // Invoices via quotes (voorschot) plus those of the request's project (incl. vordering), deduped.
+  const { data: project } = await supabase.from("projects").select("id").eq("request_id", id).limit(1).maybeSingle();
+  const { data: projectInvoices } = project
+    ? await supabase.from("invoices").select("id, number, status, amount_excl_vat, vat_rate, created_at").eq("project_id", project.id)
+    : { data: null };
+  const byId = new Map<string, Inv>();
+  for (const inv of [
+    ...quotes.flatMap((q) => (q.invoices ? (Array.isArray(q.invoices) ? q.invoices : [q.invoices]) : [])),
+    ...((projectInvoices ?? []) as Inv[]),
+  ]) byId.set(inv.id, inv);
+  const invoices = [...byId.values()].sort((a, b) => b.number - a.number);
   return (
     <div className={ui.page}>
       <PageHeader
@@ -105,6 +131,24 @@ export default async function RequestPage({ params }: PageProps<"/aanvragen/[id]
             {req.notes && <p className={styles.notes}>{req.notes}</p>}
           </div>
         </Section>
+
+        {!docsError && (
+          <Section
+            title="Documenten"
+            hint="Lastenboek, meetstaat en plannen van dit dossier."
+            action={<ButtonLink href={`/aanvragen/${req.id}/meetstaat`}>Meetstaat importeren</ButtonLink>}
+          >
+            <Documents requestId={req.id} docs={docs} />
+          </Section>
+        )}
+
+        {hasWorkTypes && (
+          <Section title="Soort werk">
+            <div className={ui.card}>
+              <WorkTypesEditor id={req.id} initial={req.work_types ?? []} />
+            </div>
+          </Section>
+        )}
       </div>
     </div>
   );

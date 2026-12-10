@@ -1,3 +1,4 @@
+import { isMissingWorkTypes } from "@/lib/work-types";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
@@ -8,23 +9,23 @@ import { NewRequestDialog } from "./new-request-dialog";
 import { RequestList, type RequestRow } from "./request-list";
 
 type Row = {
-  id: string; title: string; status: string; created_at: string;
+  id: string; title: string; status: string; created_at: string; work_types: string[];
   clients: { name: string; email: string } | null;
   quotes: { number: number; created_at: string }[];
 };
 
 export default async function RequestsPage() {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("requests")
-    .select("id, title, status, created_at, clients(name, email), quotes(number, created_at)")
-    .order("created_at", { ascending: false })
-    .overrideTypes<Row[]>();
+  const COLS = "id, title, status, created_at, clients(name, email), quotes(number, created_at)";
+  let { data, error } = await supabase.from("requests").select(`${COLS}, work_types`).order("created_at", { ascending: false }).overrideTypes<Row[]>();
+  // Before migration 20261209120000 the column is missing: load the list without it.
+  if (isMissingWorkTypes(error)) ({ data, error } = await supabase.from("requests").select(COLS).order("created_at", { ascending: false }).overrideTypes<Row[]>());
   const rows: RequestRow[] = (data ?? []).map((r) => ({
     id: r.id,
     title: r.title,
     status: r.status,
     createdAt: r.created_at,
+    workTypes: (r.work_types ?? []) as string[],
     clientName: r.clients?.name ?? "",
     clientEmail: r.clients?.email ?? "",
     quotes: [...r.quotes].sort((a, b) => a.number - b.number).map((q) => quoteNumber(q.number, q.created_at)),

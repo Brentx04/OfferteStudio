@@ -23,7 +23,15 @@ function onAccent(hex: string) {
   return lum > 0.6 ? "#111111" : "#ffffff";
 }
 
-export function SettingsForm({ company }: { company: Company }) {
+export type CalcSettings = {
+  labor_rate: number;
+  margin_materiaal: number;
+  margin_arbeid: number;
+  margin_onderaanneming: number;
+  margin_materieel: number;
+};
+
+export function SettingsForm({ company, calc }: { company: Company; calc: CalcSettings }) {
   const [state, setState] = useState<{ error?: string; saved?: boolean }>({});
   const [pending, start] = useTransition();
   const [name, setName] = useState(company.name);
@@ -199,6 +207,18 @@ export function SettingsForm({ company }: { company: Company }) {
             <div className={ui.formGrid}>
               <Input label="Standaard btw-percentage" name="default_vat_rate" type="number" min="0" max="100" step="0.01" description="Percentage, bijvoorbeeld 21" defaultValue={company.default_vat_rate} />
               <Input label="Geldigheid offerte in dagen" name="quote_validity_days" type="number" min="1" max="365" step="1" description="Aantal dagen" value={validity} onChange={(e) => setValidity(e.target.value)} />
+            </div>
+          </fieldset>
+
+          <fieldset className={styles.fieldset}>
+            <legend className={styles.legend}>Calculatie</legend>
+            <p className={styles.hint}>Standaard voor nieuwe offertes. Per offerte aan te passen. Dit zijn testwaarden: pas ze aan voor je ze in een echte offerte gebruikt.</p>
+            <Input label="Uurtarief arbeid" name="labor_rate" type="number" inputMode="decimal" min="0" max="1000" step="0.01" description="Kostprijs per uur in euro" required defaultValue={calc.labor_rate} />
+            <div className={ui.formGrid}>
+              <Input label="Marge materiaal" name="margin_materiaal" type="number" inputMode="decimal" min="0" max="1000" step="0.01" description="Percentage" required defaultValue={calc.margin_materiaal} />
+              <Input label="Marge arbeid" name="margin_arbeid" type="number" inputMode="decimal" min="0" max="1000" step="0.01" description="Percentage" required defaultValue={calc.margin_arbeid} />
+              <Input label="Marge onderaanneming" name="margin_onderaanneming" type="number" inputMode="decimal" min="0" max="1000" step="0.01" description="Percentage" required defaultValue={calc.margin_onderaanneming} />
+              <Input label="Marge materieel" name="margin_materieel" type="number" inputMode="decimal" min="0" max="1000" step="0.01" description="Percentage" required defaultValue={calc.margin_materieel} />
             </div>
           </fieldset>
 

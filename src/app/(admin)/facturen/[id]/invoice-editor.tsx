@@ -12,7 +12,7 @@ import { FitToWidth } from "@/components/ui/fit-to-width";
 import ui from "@/components/ui/ui.module.css";
 import { PAGE } from "@/lib/document";
 import styles from "./invoice.module.css";
-import { markInvoicePaid, sendInvoice, updateInvoiceDocument } from "./actions";
+import { markInvoicePaid, markInvoiceSent, sendInvoice, updateInvoiceDocument } from "./actions";
 
 const PAGE_PX = Math.round((PAGE.width * 96) / 25.4);
 
@@ -108,7 +108,8 @@ export function PreviewLink({ href }: { href: string }) {
 
 type Sent = { emailed?: boolean; emailNote?: string };
 
-export function InvoiceActions({ id, status, hasEmail, link }: { id: string; status: string; hasEmail: boolean; link: string }) {
+// Without a link the invoice has no public page (statement invoice): it is sent by hand and only marked as sent here.
+export function InvoiceActions({ id, status, hasEmail, link }: { id: string; status: string; hasEmail: boolean; link?: string }) {
   const [sent, setSent] = useState<Sent>();
   const [error, setError] = useState<string>();
   const [paidOk, setPaidOk] = useState(false);
@@ -120,38 +121,64 @@ export function InvoiceActions({ id, status, hasEmail, link }: { id: string; sta
   const { toast } = useToastStack();
   useEffect(() => () => clearTimeout(timer.current), []);
   const open = status === "created" || status === "sent";
+  const manual = !link;
+  const [marking, startMark] = useTransition();
 
   return (
     <div className={styles.block}>
       <div className={styles.blockHead}>Versturen en afronden</div>
       {open && (
         <>
-          <p className={styles.text}>
-            {hasEmail
-              ? "De klant krijgt een e-mail met een link naar de factuur."
-              : "Deze klant heeft geen e-mailadres. Deel de link hieronder zelf."}
-          </p>
-          <Button
-            loading={sending}
-            disabled={paying}
-            onClick={() =>
-              startSend(async () => {
-                const r = await sendInvoice(id);
-                setError(r.error);
-                setPaidOk(false);
-                if (r.ok) {
-                  setSent({ emailed: r.emailed, emailNote: r.emailNote });
-                  if (r.emailed) toast({ type: "success", title: "Factuur verstuurd", description: "De klant heeft een e-mail gekregen." });
-                } else setSent(undefined);
-              })
-            }
-          >
-            <Send size={16} strokeWidth={1.75} aria-hidden="true" /> {status === "sent" ? "Opnieuw versturen" : "Factuur versturen"}
-          </Button>
+          {manual ? (
+            <>
+              <p className={styles.text}>Deze factuur heeft geen klantlink. Open het voorbeeld, sla de factuur en de vorderingsstaat op als PDF en verstuur ze zelf.</p>
+              {status === "created" && (
+                <Button
+                  loading={marking}
+                  disabled={paying}
+                  onClick={() =>
+                    startMark(async () => {
+                      const r = await markInvoiceSent(id);
+                      setError(r.error);
+                      setPaidOk(false);
+                      if (r.ok) toast({ type: "success", title: "Factuur gemarkeerd als verstuurd" });
+                    })
+                  }
+                >
+                  <Send size={16} strokeWidth={1.75} aria-hidden="true" /> Markeer als verstuurd
+                </Button>
+              )}
+            </>
+          ) : (
+            <>
+              <p className={styles.text}>
+                {hasEmail
+                  ? "De klant krijgt een e-mail met een link naar de factuur."
+                  : "Deze klant heeft geen e-mailadres. Deel de link hieronder zelf."}
+              </p>
+              <Button
+                loading={sending}
+                disabled={paying}
+                onClick={() =>
+                  startSend(async () => {
+                    const r = await sendInvoice(id);
+                    setError(r.error);
+                    setPaidOk(false);
+                    if (r.ok) {
+                      setSent({ emailed: r.emailed, emailNote: r.emailNote });
+                      if (r.emailed) toast({ type: "success", title: "Factuur verstuurd", description: "De klant heeft een e-mail gekregen." });
+                    } else setSent(undefined);
+                  })
+                }
+              >
+                <Send size={16} strokeWidth={1.75} aria-hidden="true" /> {status === "sent" ? "Opnieuw versturen" : "Factuur versturen"}
+              </Button>
+            </>
+          )}
           <Button
             variant="secondary"
             loading={paying}
-            disabled={sending}
+            disabled={sending || marking}
             onClick={() =>
               startPay(async () => {
                 const r = await markInvoicePaid(id);
@@ -175,6 +202,7 @@ export function InvoiceActions({ id, status, hasEmail, link }: { id: string; sta
       )}
       {paidOk && <p role="status" className={ui.success}><Check size={14} strokeWidth={1.75} aria-hidden="true" /> Factuur gemarkeerd als betaald.</p>}
 
+      {link && (
       <div className={styles.linkBox}>
         <span className={styles.linkLabel}>Link voor de klant</span>
         <code className={styles.code}>{link}</code>
@@ -207,6 +235,7 @@ export function InvoiceActions({ id, status, hasEmail, link }: { id: string; sta
           {copyError ? "Kopiëren is niet gelukt. Selecteer de link en kopieer hem zelf." : copied ? "Link gekopieerd." : ""}
         </p>
       </div>
+      )}
     </div>
   );
 }

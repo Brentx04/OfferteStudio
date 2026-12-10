@@ -1,11 +1,14 @@
+import styles from "./logo.module.css";
+
 // Company logo from company_settings: an uploaded image, or an accent square with the name.
+// In dark theme the uploaded image sits on a light plate (see logo.module.css).
 type LogoProps = { size?: number; ink?: string; accent?: string; name?: string; logoUrl?: string | null };
 
 export function Logo({ size = 40, ink = "var(--foreground)", accent = "var(--accent)", name = "Electro Technics", logoUrl }: LogoProps) {
   if (logoUrl) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={logoUrl} alt={name} style={{ height: size, width: "auto", maxWidth: size * 4, objectFit: "contain" }} />
+      <img src={logoUrl} alt={name} className={styles.image} style={{ height: size, width: "auto", maxWidth: size * 4 }} />
     );
   }
   const [first, ...rest] = name.trim().split(/\s+/);

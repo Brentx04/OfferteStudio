@@ -1,7 +1,9 @@
 # BUILD.md: Offertestudio
 
 Mimic of a real construction client project. Quotes are built from components, sent to the client by email, and followed up in a kanban pipeline.
-Source: `Buildplan/Briefing_Offertestudio_Brent_04122026.pdf` (4 Dec 2026).
+Source: `Buildplan/Briefing_Offertestudio_Brent_04122026.pdf` (4 Dec 2026), extended by `Buildplan/Briefing_Offertestudio_Brent_Uitbreiding_ElectroTechnics_09122026.pdf` (9 Dec 2026, the "uitbreiding").
+
+> **Prototype status.** Roef decided that this build only validates the structure of the calculation, project and invoice flow. It is not the base of the real project. Everything in the app runs on **test data only**: the demo files in `Buildplan/Demo_ElectroTechnics_testdata`, supplier prices invented with article numbers starting with `DEMO-`, and fictional clients on `example.com`. No client documents are used or stored in the repository.
 
 ## 1. Context and ground rules
 
@@ -40,6 +42,18 @@ Proposed tables (Supabase / Postgres):
 - `messages`: id, quote_id, type (`question` / `rejection` / `revision_request`), body, read, created_at
 - `notifications`: id, type, ref_id, read, created_at (admin in-app)
 - `company_settings`: name, address, vat_number, logo, accent colour (so final branding is a data change, not a code change)
+
+Added by the uitbreiding (migrations `20261209120000`, `20261210090000`, `20261210150000`, see section 5b and 5c):
+- `requests.work_types` (enum array `work_type`: elektriciteit, verwarming, sanitair, airco_warmtepompen, ventilatie, zonnepanelen, andere), edited on `/aanvragen/[id]`.
+- `suppliers`, `supplier_articles`: supplier catalogue with net purchase prices.
+- `atoms` gain `category`, `unit`, `manufacturer`, `supplier_id`, `supplier_article_id`; `components` gain `catalog_group`; `component_children` nests components (max two levels).
+- `company_settings` gains `labor_rate` and `margin_materiaal|arbeid|onderaanneming|materieel`.
+- `quotes` gain `version`, `previous_version_id`, `kind` (`basis|meerwerk`), `project_id`, `created_by`, `margin_*`, `total_excl_vat`, `rounding`.
+- `quote_lines` gain line type, hierarchy, post number, meetstaat source, pricing source (`sourcing` intern or extern) and cost columns per category; `quantity` and `unit_price` may be null.
+- `request_documents` (dossier files), `meetstaat_imports` (the mapping used per import).
+- `projects` (unique per request), `progress_statements`, `progress_lines`, `invoice_lines`; `invoices` gain `kind` (`voorschot|vordering`), `project_id`, `progress_statement_id`, `paid_at`, and `quote_id` may be null.
+- `technical_sheets`: data model only, no screen.
+- Storage bucket `dossiers` (created by the migration).
 
 Rules:
 - An atom insert without a component is impossible (NOT NULL FK). The "new component" form creates the component and its atoms in one transaction (the `create_component` RPC).
@@ -91,10 +105,83 @@ Behaviour:
 - **Left:** PDF view with vertically scrolling pages.
 - **Right:** floating block with company name, price excl. VAT, VAT percentage, price incl. VAT.
 - Three actions:
-  1. **Approve:** server creates an invoice for 10% of the total and emails it (via Resend, for now). The pipeline moves to *Goedgekeurd*.
+  1. **Approve:** server creates an invoice for 10% of the (rounded) total and emails it (via Resend, for now). The pipeline moves to *Goedgekeurd*. The quote is also put in a project (section 5c).
   2. **I have a question:** modal with text field and send button. Lands in the admin inbox in the app (`messages` + notification).
   3. **Reject:** optional reason. Then either *confirm* (moves to *Afgekeurd*) or *request an adjusted quote*. The request sends the client a confirmation email, creates an admin notification ("contact the client"), and moves the card to *Te contacteren*.
 - Page must be idempotent: approving twice does not create two invoices.
+
+## 5b. Calculation model (uitbreiding)
+
+All of this is built as a prototype on test data (see the note at the top). The pure pricing maths is in `src/lib/pricing.ts`; the database-bound part is in `src/lib/calc/server.ts`.
+
+### Meetstaat import
+
+- A meetstaat (`.xlsx`) is uploaded as a dossier document on `/aanvragen/[id]`, then imported on `/aanvragen/[id]/meetstaat` ("Meetstaat importeren"). Only `.xlsx` is read (`src/lib/meetstaat/read-xlsx.ts`, server side).
+- The column **mapping is chosen per import**. `suggestMapping()` proposes one from the column headers (header row, position, description, quantity, unit, meetcode, unit price, optional level column), the person corrects it in the wizard, and the mapping is stored in `meetstaat_imports.mapping`.
+- Parser rules (`parseMeetstaat()` in `src/lib/meetstaat/parse.ts`), valid for the two layouts in the demo data:
+  - **Position** = the last position column that holds a post number. Text in a position column counts as description.
+  - **Description** = the description columns joined with " / " (identical texts are kept once).
+  - A row **without its own post number inherits** the number of the post above it.
+  - **Pro memorie (PM)** = meetcode or unit `P.M.`, or a quantity of "-". These lines carry no quantity and no price.
+  - **Titles** = rows without a quantity. **Totals at the bottom** (titles after the last real line) are dropped.
+  - **Hierarchy** comes from the mapped level column (layout A) or else from the depth of the post number ("71.11.100." is depth 3). A row without its own number sits one level below the post it inherits from.
+- Verified by `node scripts/check-meetstaat.mjs`: it runs the suggested mapping on both demo sheets and compares them with the expected CSVs. Result: **71 of 71** lines match for layout A (`DEMO_MS_Elektriciteit_Residentie_Wilgenhof_layoutA.xlsx`) and **86 of 86** for layout B (`DEMO_MS_Elektriciteit_Kantoorgebouw_Demohof_layoutB.xlsx`).
+- **Quote versions:** every import creates a **new quote version** (`quotes.version` + 1, `previous_version_id` points to the latest earlier quote of the request). Margins are copied from the company defaults. The request moves to *Offerte op te maken* only if it was still in one of the first three columns. Lines that already carry a unit price in the sheet become `vrije_prijs`, the rest `open`.
+
+### Line types and status
+
+- Line types (`quote_lines.line_type`): `titel`, `tekst` (pro memorie), `open` (no price yet), `component`, `leveranciersartikel`, `vrije_prijs`.
+- A line is **empty or filled** (`isFilled()` in `pricing.ts`): titles, pro memorie and open lines are not filled; a priced line is; an external line is filled once an amount is received. The calculation table (`/offertes/[id]`) shows a counter "x van y lijnen nog leeg", a filter (alle, leeg, ingevuld, extern) and bulk assignment of one component to several lines.
+- **Sending is blocked** while a line with a quantity has no price. Pro memorie and titles never block it.
+
+### Components and atoms
+
+- A component has atoms and optionally subcomponents (`component_children`, quantity per child). Each atom has a **cost price** (`unit_price`), a **category** (`materiaal`, `arbeid`, `onderaanneming`, `materieel`), a unit and a manufacturer.
+- A **labour atom** has category `arbeid` and its quantity is in **hours**. Without its own price it is valued at the hourly rate `company_settings.labor_rate`.
+- An atom can link to a **supplier article**. **The supplier article price wins** over the atom's own cost price.
+- **Groups:** `catalog_group` is `appartementen` or `industrie` (filterable on `/componenten`).
+- **Nesting is at most two levels**, enforced by the database trigger `check_component_depth` (a subcomponent cannot hold components, a parent cannot become a child). `componentCost()` also guards against loops.
+- Editing a component happens on `/componenten/[id]` (`saveComponent` writes the new rows before it removes the old ones).
+
+### Margins, rounding and recalculation
+
+- Margins per category: company defaults in `company_settings` (`margin_*`, edited on `/instellingen`) and a **copy per quote** (`quotes.margin_*`, edited in the margins form of the quote; null means the company default). Sale price per unit = cost per category times (1 + margin of that category).
+- Each priced line stores its cost split per category (`cost_*`), its labour hours per unit and its sale price (`unit_price`).
+- **Rounding:** when a quote is sent, the excl. VAT total is rounded to a **whole euro, 0.5 and up rounds up** (`roundQuoteTotal()`). The rounded total is stored as snapshot in `quotes.total_excl_vat`, the difference in `quotes.rounding`. VAT is calculated on the rounded total, and the 10% advance as well (`quoteExclBasis()` in `src/lib/money.ts`).
+- **Recalculation:** after a price change of an atom, a component or a supplier article (saving a component, an inline article price, a price list import, a Cebeo refresh) the **draft** quotes that use it are recalculated (`recalcAffectedDrafts()`, also through a parent component). **Sent quotes never change.** A margin change on a draft recalculates that quote.
+
+### Supplier articles, import and Cebeo
+
+- `/leveranciers`: per supplier a searchable article list with an inline price edit, plus "Prijslijst importeren" (CSV or Excel, max 4 MB, columns artikelnummer, omschrijving, fabrikant, eenheid, prijs, datum; existing article numbers get the new price). Cebeo is seeded as the first supplier.
+- Every supplier sits behind the `SupplierAdapter` interface in `src/lib/suppliers/`; `suppliers.adapter` (`import` or `cebeo`) picks the implementation. The import adapter has nothing to fetch remotely.
+- **Cebeo adapter** (`src/lib/suppliers/cebeo.ts`): XML over HTTP POST, version 2.0.0. Server-only environment variables `CEBEO_CUSTOMER_NUMBER`, `CEBEO_USERNAME`, `CEBEO_PASSWORD` and optionally `CEBEO_ENDPOINT`. It is **inactive until the key exists**: without the three credentials `isConfigured()` is false, "Prijzen vernieuwen" answers that the key is missing and nothing is ever sent to Cebeo. **The XML element names are unverified**: Cebeo's schema pages answered 403 without a key, so the message shape is modelled from the public overview. `buildPriceRequestXml()` and `parsePriceResponseXml()` are the only two places to check once the key arrives.
+
+### Internal and external lines
+
+- A line is **intern** (priced from a component, a supplier article or a free price) or **extern** (sourcing `extern`): the price comes from a supplier or subcontractor.
+- An external line records the supplier name, a **request status** (`te_vragen`, `gevraagd`, `ontvangen`), the **received amount** (total for the line) and optionally the uploaded **supplier quote PDF** (dossier document kind `leveranciersofferte`). Until the amount is received the line stays open.
+- The received amount is booked as category `onderaanneming`, so the **onderaanneming margin** applies to it.
+
+### Dossier documents
+
+- Per request, `/aanvragen/[id]` holds the dossier: lastenboek, meetstaat, plan, eendraadschema, leveranciersofferte, ander.
+- Files live in the Supabase Storage bucket **`dossiers`** (private, created by the migration). Limit **50 MB per file**, which is the limit of the free plan.
+- Uploads use **signed upload URLs** and go from the browser straight to storage: **file bytes never pass through a server action**. Downloads use a signed URL that is valid for 60 seconds.
+
+## 5c. Projects, progress statements and invoices
+
+- An **approved quote becomes a project**. Approval on `/q/[token]` calls `linkQuoteToProject()`; an admin can also use "create project" for an approved quote. The **first** approved quote of a request creates the project and is its base quote (`kind basis`); **later** approved quotes of the same request are attached to that project as **meerwerk** (`kind meerwerk`). There is one project per request (unique index from migration `20261210150000`). Project numbers read `PRJ-YYYY-NNNN`.
+- **Progress statements** (vorderingsstaten) are made per **month** and per **kind**: `meetstaat` (from the base quote) or `meerwerk` (from the approved meerwerk quotes). The period is the first day of the month. Titles, text lines and lines without a quantity or price are not on the statement.
+- Columns per line: planned quantity, unit price, **previous** quantity, **current** quantity, with totals and a flag when the cumulative quantity exceeds the planned one.
+- **previous_qty is cumulative over approved statements only**, of the same kind and with a lower number. It is recomputed before a concept is submitted or approved.
+- **One open statement per kind:** a new statement can only be created when the previous one of that kind is approved (no concept or submitted one left).
+- Flow: concept, ingediend, then goedgekeurd or afgekeurd. A rejected or submitted statement can be reopened as concept. Only a concept can be deleted.
+- **Approval has two methods, both built, because the real method is still to be confirmed:**
+  1. **Browser link** `/v/[token]` (public, 64-hex token, server actions with the service-role client): the client approves or rejects (a note is required for a rejection). A notification lands in the inbox. The link is copied by the admin; no e-mail is sent for statements.
+  2. **Upload** of the approved, signed statement as a dossier document (`approveByUpload`): the statement becomes approved with method `upload`.
+- A statement can be printed as A4 on `/projecten/[id]/vorderingsstaten/[sid]/afdruk` (browser print, landscape, with a signature block).
+- **Invoice only from an approved statement** (`createInvoiceFromStatement`): kind `vordering`, one invoice per statement (unique), one `invoice_lines` row per line with a current quantity above zero, VAT rate of the base quote. A statement invoice has no public client page and is not e-mailed: the admin downloads the invoice PDF and the statement as attachment (`/facturen/[id]` has "Vorderingsstaat als bijlage (PDF)"), sends them by hand and then marks the invoice as sent.
+- The **10% advance flow stays as it was** (section 5), calculated on the **rounded** total of the quote. It is **not deducted** from statement invoices: that is an open question.
 
 ## 6. Email (Resend)
 
@@ -152,21 +239,34 @@ src/app
   /(admin)                         requires login (see src/proxy.ts)
     /pipeline                      kanban, 9 columns, multi-select and bulk move, search
     /aanvragen                     requests list: search, status filter, bulk status change
-    /aanvragen/[id]                request detail, status select, make a quote
-    /componenten                   inventory: search, category filter, create, edit, delete
-    /offertes/[id]                 quote builder with live document editor
+    /aanvragen/[id]                request detail, status select, type of work, dossier documents, make a quote
+    /aanvragen/[id]/meetstaat      meetstaat import wizard (mapping per import)
+    /componenten                   inventory: search, category and group filter, create, delete
+    /componenten/[id]              edit a component: atoms, categories, supplier article link, subcomponents
+    /leveranciers                  supplier articles, price list import, price refresh (Cebeo)
+    /offertes                      all quotes and versions
+    /offertes/[id]                 calculation table and document editor (live), margins, send
     /offertes/[id]/voorbeeld       A4 preview, print to PDF
+    /projecten                     projects
+    /projecten/[id]                project: base and meerwerk quotes, statements, invoices
+    /projecten/[id]/vorderingsstaten/[sid]         progress statement editor, submit, approval, invoice
+    /projecten/[id]/vorderingsstaten/[sid]/afdruk  A4 print of the statement
     /facturen                      invoices: totals, search, status filter, sort
     /facturen/[id]                 invoice detail, edit texts and due date, send, mark paid
     /facturen/[id]/voorbeeld       A4 invoice preview, print to PDF
     /inbox                         grouped per request: questions, revisions, notifications
-    /instellingen                  company settings, branding, logo, live header preview
+    /instellingen                  company settings, hourly rate, default margins, branding, logo, live header preview
   /q/[token]                       public client quote page
   /q/[token]/factuur               public client invoice page
+  /v/[token]                       public client progress statement page (approve or reject)
   /login                           admin login
 src/lib
   /supabase                        clients (server, browser, admin)
   company.ts, document.ts, money.ts, pipeline.ts, quote-data.ts, invoice-data.ts
+  pricing.ts, progress.ts, work-types.ts   margins and rounding, statement maths, type of work
+  /calc/server.ts                  catalogue loading, line pricing, recalculation of draft quotes
+  /meetstaat                       parse.ts (parser, mapping suggestion), read-xlsx.ts
+  /suppliers                       adapter interface, import adapter, Cebeo adapter, price list parser
   search.ts, inbox.ts              client-side search, inbox grouping
   email.ts, invoice-email.ts       Resend wrapper and e-mail templates
 src/components
@@ -177,9 +277,13 @@ supabase
   /migrations                      schema, RLS, grants
   seed.sql                         test data
   seed-demo.mjs                    optional demo data for every screen
+  seed-demo-services.mjs           optional demo data for the other services and the type of work
+  seed-calculatie.mjs              optional demo catalogue: DEMO- supplier articles, components, nesting
+scripts
+  check-meetstaat.mjs              checks the meetstaat parser against the expected CSVs
 ```
 
-There are no `/api` route handlers. Everything the proposal listed under `/api` (send quote, approve, question, reject, revision) is a server action (`send-actions.ts` and `actions.ts` next to the pages). The public page uses the service-role client inside those actions after validating the token; the browser never touches the tables. (`src/proxy.ts` still lists `/api/q/` as public, a leftover that matches nothing.)
+There are no `/api` route handlers. Everything the proposal listed under `/api` (send quote, approve, question, reject, revision) is a server action (`send-actions.ts` and `actions.ts` next to the pages). The public pages (`/q/[token]`, `/v/[token]`) use the service-role client inside those actions after validating the token; the browser never touches the tables. `src/proxy.ts` makes `/login`, `/q/` and `/v/` public and returns a real 404 for a malformed client link (a token that is not 64 lowercase hex, or `/v/[token]/factuur`), so no database call is needed for it.
 
 Admin access: a single admin user in Supabase Auth, enforced by `src/proxy.ts` (redirect to `/login`) and by a `getUser()` check at the start of every admin server action.
 
@@ -197,6 +301,13 @@ Admin access: a single admin user in Supabase Auth, enforced by `src/proxy.ts` (
 | 7 | Resend flow on FYI domain (needs DNS from Dries, 9 Dec). **Waiting** on DNS and Resend domain verification; the e-mail code is done | Thu 10 Dec |
 | 8 | Call with Dries: move to paid FYI environment, Resend domain, Supabase config | Next week (Wed, time TBC) |
 | 9 | Phase 2: import the real product list, final branding and company details | After Dries delivers |
+| U1 | Uitbreiding 1: dossier documents in Supabase Storage, type of work on a request. **Done** (prototype) | 9-10 Dec |
+| U2 | Uitbreiding 2: meetstaat import with mapping per import, versions, line types and status. **Done** (prototype) | 10 Dec |
+| U3 | Uitbreiding 3: components and atoms with cost price, categories, labour in hours, nesting, groups. **Done** (prototype) | 10 Dec |
+| U4 | Uitbreiding 4: margins per category, rounding to whole euros, recalculation of drafts. **Done** (prototype) | 10 Dec |
+| U5 | Uitbreiding 5: supplier articles, price list import, Cebeo adapter (inactive until the key exists). **Done** (prototype) | 10 Dec |
+| U6 | Uitbreiding 6: internal and external lines with request status, amount and quote PDF. **Done** (prototype) | 10 Dec |
+| U7 | Uitbreiding 7: projects, progress statements with two approval methods, invoice from an approved statement. **Done** (prototype) | 10 Dec |
 
 Dates other than the briefing's are my proposal and can move.
 
@@ -210,8 +321,21 @@ Dates other than the briefing's are my proposal and can move.
 - Exact time of the call next week and what must be ready before it.
 - When final branding and company details arrive.
 
+Open questions from the uitbreiding:
+
+- What does the meetcode **SOG** mean? It is not in the demo data and is not interpreted.
+- How does the client approve a progress statement in reality: browser link, signed upload, or something else? Both are built.
+- Is the 10% advance **deducted** from the statement invoices? Now it is not.
+- What are the **real margins** per category and the real hourly rate? The values in the database are invented test values.
+- When does the **Cebeo key** arrive (customer number, user name, connection password), so the XML element names can be checked?
+- Technical sheets are only modelled (`technical_sheets`), there is no screen. Is it needed?
+
 ## Open points for phase 2
 
+- **Peppol** e-invoicing later; the invoices are plain PDF documents for now.
+- **AI reading of the lastenboek** (the specification document) later; for now it is only stored in the dossier.
+- Cebeo: check `buildPriceRequestXml()` and `parsePriceResponseXml()` against the schema as soon as the key arrives, and add the `CEBEO_*` variables to `.env.example`.
+- Statement invoices are not e-mailed and have no client page; the admin sends them by hand.
 - IBAN field in `company_settings` (schema change). Until then the admin puts the IBAN in the invoice payment terms.
 - Storage bucket for the logo instead of a data URL in `logo_url` (schema change).
 - Transactional RPC for editing components, replacing the compensation in code (migration).
