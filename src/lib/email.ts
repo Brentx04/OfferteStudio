@@ -1,4 +1,5 @@
 import "server-only";
+import nodemailer from "nodemailer";
 import { Resend } from "resend";
 
 export const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
@@ -8,12 +9,44 @@ export const esc = (s: string) =>
 
 export type SendResult = { ok: boolean; skipped?: boolean; error?: string };
 
-// Sends through Resend. Without RESEND_API_KEY nothing is sent and the caller is told,
-// so the app keeps working in development before the Resend domain exists.
-export async function sendEmail(opts: { to: string; subject: string; html: string; fromName?: string; idempotencyKey?: string }): Promise<SendResult> {
+type SendOpts = { to: string; subject: string; html: string; fromName?: string; idempotencyKey?: string };
+
+// Keys already sent by this server process: SMTP has no idempotency of its own, so a double
+// click or a retry within the same process does not send the same mail twice.
+const sentKeys = new Set<string>();
+
+// SMTP (for example Gmail with an app password). Port 465 uses TLS, 587 upgrades with STARTTLS.
+async function sendSmtp(opts: SendOpts): Promise<SendResult> {
+  if (opts.idempotencyKey && sentKeys.has(opts.idempotencyKey)) return { ok: true };
+  const port = Number(process.env.SMTP_PORT ?? 465);
+  const user = process.env.SMTP_USER!;
+  const transport = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port,
+    secure: port === 465,
+    auth: { user, pass: process.env.SMTP_PASS },
+  });
+  // Gmail only sends from the account itself (or a verified alias): the address is SMTP_USER
+  // unless SMTP_FROM says otherwise. EMAIL_FROM is the Resend sender and is not used here.
+  const from = process.env.SMTP_FROM ?? `${opts.fromName ?? "Offertestudio"} <${user}>`;
+  try {
+    await transport.sendMail({ from, to: opts.to, subject: opts.subject, html: opts.html });
+    if (opts.idempotencyKey) sentKeys.add(opts.idempotencyKey);
+    return { ok: true };
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    console.error(`[email] SMTP failed for "${opts.subject}": ${message}`);
+    return { ok: false, error: "De e-mail kon niet verstuurd worden via SMTP." };
+  }
+}
+
+// Sends through SMTP when SMTP_HOST, SMTP_USER and SMTP_PASS are set, else through Resend.
+// With neither, nothing is sent and the caller is told, so the app keeps working in development.
+export async function sendEmail(opts: SendOpts): Promise<SendResult> {
+  if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) return sendSmtp(opts);
   const key = process.env.RESEND_API_KEY;
   if (!key) {
-    console.warn(`[email] RESEND_API_KEY not set, skipped "${opts.subject}"`);
+    console.warn(`[email] no SMTP or RESEND_API_KEY set, skipped "${opts.subject}"`);
     return { ok: false, skipped: true };
   }
   const resend = new Resend(key);

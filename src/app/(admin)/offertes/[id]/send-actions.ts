@@ -71,6 +71,6 @@ export async function sendQuote(quoteId: string): Promise<SendQuoteResult> {
     ok: true,
     link,
     emailed: res.ok,
-    emailNote: res.skipped ? "Er is geen e-mail verstuurd: Resend is nog niet ingesteld. Gebruik de link hieronder." : res.error,
+    emailNote: res.skipped ? "Er is geen e-mail verstuurd: e-mail is nog niet ingesteld. Gebruik de link hieronder." : res.error,
   };
 }

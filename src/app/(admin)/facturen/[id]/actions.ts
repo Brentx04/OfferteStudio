@@ -110,7 +110,7 @@ export async function sendInvoice(id: string): Promise<{ ok?: true; error?: stri
   let emailNote: string | undefined;
   if (!res.ok) {
     emailNote = res.skipped
-      ? "Er is geen e-mail verstuurd: Resend is nog niet ingesteld. Kopieer de link voor de klant."
+      ? "Er is geen e-mail verstuurd: e-mail is nog niet ingesteld. Kopieer de link voor de klant."
       : (res.error ?? "De e-mail kon niet verstuurd worden.");
   }
   return { ok: true, emailed: res.ok, emailNote };
