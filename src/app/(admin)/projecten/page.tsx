@@ -66,7 +66,7 @@ export default async function ProjectsPage() {
                     <span className={styles.amountMain}>{eur.format(p.offered)} geoffreerd</span>
                     <span className={styles.amountSub}>{eur.format(p.invoiced)} gefactureerd (excl. btw)</span>
                   </div>
-                  <ProjectStatusBadge status={p.status} />
+                  <span className={styles.badgeCol}><ProjectStatusBadge status={p.status} /></span>
                   <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
                 </div>
               </Link>

@@ -2,6 +2,7 @@
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { projectNumber } from "@/lib/progress";
+import { notifyAdmin } from "@/lib/notify";
 
 export type ApprovalResult = { ok?: true; error?: string };
 
@@ -41,20 +42,23 @@ export async function rejectStatement(token: string, note: string): Promise<Appr
     .select("id, number, projects(number, created_at, request_id)");
   if (error) return { error: "Afkeuren is mislukt. Probeer het later opnieuw." };
   if (!data?.length) return { error: "Deze vorderingsstaat is al beantwoord." };
-  await notify(supabase, data[0], "statement_rejected", "afgekeurd");
+  await notify(supabase, data[0], "statement_rejected", "afgekeurd", text);
   return { ok: true };
 }
 
 type Decided = { number: number; projects: { number: number; created_at: string; request_id: string } | { number: number; created_at: string; request_id: string }[] | null };
 
-// Admin notification, shown in the inbox. A failure here never blocks the client.
-async function notify(supabase: ReturnType<typeof createAdminClient>, st: Decided, type: string, verb: string) {
+// Admin notification: in the inbox, plus a mail to ADMIN_NOTIFY_EMAIL when that is set.
+// notifyAdmin never throws, so a failure here never blocks the client.
+async function notify(supabase: ReturnType<typeof createAdminClient>, st: Decided, type: string, verb: string, body?: string) {
   const project = Array.isArray(st.projects) ? st.projects[0] : st.projects;
   if (!project) return;
-  const { error } = await supabase.from("notifications").insert({
+  const label = projectNumber(project.number, project.created_at);
+  await notifyAdmin(supabase, {
     type,
-    title: `Vorderingsstaat ${st.number} van ${projectNumber(project.number, project.created_at)} ${verb}`,
-    request_id: project.request_id,
+    title: `Vorderingsstaat ${st.number} van ${label} ${verb}`,
+    body: body ?? null,
+    requestId: project.request_id,
+    requestTitle: label,
   });
-  if (error) console.error("[statement] notification failed", error);
 }

@@ -3,7 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCompany } from "@/lib/company";
 import { PageHeader } from "@/components/ui/page-header";
 import ui from "@/components/ui/ui.module.css";
-import { KIND_LABEL, periodLabel, projectNumber, STATUS_LABEL } from "@/lib/progress";
+import { KIND_LABEL, projectNumber, STATUS_LABEL } from "@/lib/progress";
+import { formatMonth } from "@/lib/format";
 import { PrintButton } from "@/app/(admin)/offertes/[id]/voorbeeld/print-button";
 import { StatementTable } from "../../../../statement-table";
 import { loadStatement } from "../data";
@@ -30,7 +31,7 @@ export default async function StatementPrintPage({ params }: { params: Promise<{
         <header className={styles.head}>
           <div>
             <h2 className={styles.title}>{title}</h2>
-            <p className={styles.meta}>{KIND_LABEL[st.kind]} · {periodLabel(st.period)}</p>
+            <p className={styles.meta}>{KIND_LABEL[st.kind]} · {formatMonth(st.period)}</p>
           </div>
           <div className={styles.company}>
             <strong>{company.name}</strong>

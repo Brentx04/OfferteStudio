@@ -5,8 +5,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getCompany } from "@/lib/company";
 import { Logo } from "@/components/brand/logo";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { ButtonLink } from "@/components/ui/button-link";
 import { eur } from "@/lib/money";
-import { KIND_LABEL, periodLabel, projectNumber, statementTotals } from "@/lib/progress";
+import { KIND_LABEL, projectNumber, statementTotals } from "@/lib/progress";
+import { formatMonth } from "@/lib/format";
 import { StatementTable } from "@/app/(admin)/projecten/statement-table";
 import { loadStatement } from "@/app/(admin)/projecten/[id]/vorderingsstaten/[sid]/data";
 import styles from "@/app/q/[token]/client.module.css";
@@ -41,7 +43,7 @@ async function Content({ params }: { params: Promise<{ token: string }> }) {
         <div className={styles.intro}>
           <h1 className={styles.title}>Uw vorderingsstaat van {company.name}</h1>
           <p className={styles.lead}>
-            Vorderingsstaat {st.number} ({KIND_LABEL[st.kind].toLowerCase()}) voor {periodLabel(st.period)}, project {projectNumber(st.projectNumber, st.projectCreatedAt)} {st.projectName}.
+            Vorderingsstaat {st.number} ({KIND_LABEL[st.kind].toLowerCase()}) voor {formatMonth(st.period)}, project {projectNumber(st.projectNumber, st.projectCreatedAt)} {st.projectName}.
             Controleer de uitgevoerde hoeveelheden. Daarna kunt u de staat goedkeuren of afkeuren met een opmerking.
           </p>
         </div>
@@ -62,6 +64,9 @@ async function Content({ params }: { params: Promise<{ token: string }> }) {
               <div className={styles.row}><span>Voorzien totaal</span><span className={styles.rowValue}>{eur.format(totals.planned)}</span></div>
             </div>
             <ApprovalActions token={token} status={st.status as "ingediend" | "goedgekeurd" | "afgekeurd"} />
+            {st.status === "goedgekeurd" && st.invoiceId && (
+              <ButtonLink href={`/v/${token}/factuur`} variant="secondary">Factuur bekijken</ButtonLink>
+            )}
           </aside>
         </div>
       </div>

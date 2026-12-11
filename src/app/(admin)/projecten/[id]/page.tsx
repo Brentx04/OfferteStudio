@@ -8,7 +8,8 @@ import { Section } from "@/components/ui/section";
 import { InvoiceStatusBadge, QuoteStatusBadge } from "@/components/ui/status-badge";
 import ui from "@/components/ui/ui.module.css";
 import { eur, inclVat, invoiceNumber, quoteNumber } from "@/lib/money";
-import { KIND_LABEL, periodLabel, statementTotals, type StatementKind } from "@/lib/progress";
+import { KIND_LABEL, statementTotals, type StatementKind } from "@/lib/progress";
+import { formatMonth } from "@/lib/format";
 import { loadProjects } from "../data";
 import { ProjectStatusBadge, StatementStatusBadge } from "../badges";
 import { NewStatementDialog } from "./new-statement-dialog";
@@ -68,7 +69,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               </div>
               <div className={styles.end}>
                 <span className={styles.num}>{eur.format(q.excl)}</span>
-                <QuoteStatusBadge status={q.status} />
+                <span className={styles.badgeCol}><QuoteStatusBadge status={q.status} /></span>
                 <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
               </div>
             </Link>
@@ -98,11 +99,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                       <Link key={s.id} href={`/projecten/${project.id}/vorderingsstaten/${s.id}`} className={`${ui.rowLink} ${styles.row}`}>
                         <div className={ui.rowMain}>
                           <span className={ui.rowTitle}>Vorderingsstaat {s.number}</span>
-                          <span className={ui.rowMeta}>{periodLabel(s.period)}</span>
+                          <span className={ui.rowMeta}>{formatMonth(s.period)}</span>
                         </div>
                         <div className={styles.end}>
                           <span className={styles.num}>{eur.format(totals.current)}</span>
-                          <StatementStatusBadge status={s.status} />
+                          <span className={styles.badgeCol}><StatementStatusBadge status={s.status} /></span>
                           <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
                         </div>
                       </Link>
@@ -128,7 +129,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               </div>
               <div className={styles.end}>
                 <span className={styles.num}>{eur.format(i.excl)}</span>
-                <InvoiceStatusBadge status={i.status} />
+                <span className={styles.badgeCol}><InvoiceStatusBadge status={i.status} /></span>
                 <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />
               </div>
             </Link>

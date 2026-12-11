@@ -12,21 +12,40 @@
 .right { text-align: right !important; }
 .nowrap { white-space: nowrap; }
 .number { color: var(--text-secondary); white-space: nowrap; }
+.table td { color: var(--foreground); }
+.table td.first { color: var(--text-secondary); }
+.first { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.toggle { display: none; }
 .more { display: flex; justify-content: center; }
+.refresh { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.refreshHint { color: var(--text-secondary); font-size: var(--text-xs); }
 
-/* At phone width each article becomes a card-like row: number and price, description, then the details. */
-@media (max-width: 640px) {
+/* The inline edit reserves 66px for its save and cancel buttons plus 9px of padding. The wrapper pulls
+   that room out of the cell, so the price lines up with the right edge of the Prijs header. */
+.priceEdit { display: flex; justify-content: flex-end; margin-inline-end: -75px; text-align: right; font-variant-numeric: tabular-nums; }
+/* While editing, the input and its two buttons need the full width: the column is wide enough to hold them,
+   and the wrapper stops pulling into the next column so the buttons never cover the price date. */
+.priceCell { min-width: 172px; }
+.priceEdit:has([data-editing]) { margin-inline-end: 0; }
+
+/* On phones every article becomes a card: number, description and price stay visible, the rest opens with the chevron. */
+@media (max-width: 860px) {
+  .tableWrap { overflow: visible; background: transparent; border: 0; }
   .table { min-width: 0; }
+  .priceCell { min-width: 0; }
+  .table, .table tbody, .table tr, .table td { display: block; }
   .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .table, .table tbody { display: block; }
-  .table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border-subtle); }
-  .table tr:first-child { border-top: 0; }
-  .table td { border-top: 0; padding: 0; text-align: left !important; }
-  .table td[data-label="Artikelnummer"] { grid-column: 1; grid-row: 1; }
-  .table td[data-label="Prijs"] { grid-column: 2; grid-row: 1; text-align: right !important; }
-  .table td[data-label="Omschrijving"] { grid-column: 1 / -1; grid-row: 2; }
-  .table td[data-label="Fabrikant"], .table td[data-label="Eenheid"], .table td[data-label="Prijsdatum"], .table td[data-label="Gebruikt in"] { grid-column: 1 / -1; color: var(--text-secondary); }
-  .table td[data-label="Fabrikant"]::before, .table td[data-label="Eenheid"]::before, .table td[data-label="Prijsdatum"]::before { content: attr(data-label) ": "; }
+  .table tr { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-3); overflow: hidden; }
+  .table td { border-top: 0; padding: var(--space-1) 0; display: flex; justify-content: space-between; gap: var(--space-4); text-align: right !important; }
+  .table td[data-label]::before { content: attr(data-label); color: var(--text-secondary); text-align: left; flex: none; }
+  .table td.first { padding-bottom: var(--space-2); text-align: left !important; font-size: var(--text-base); }
+  .table td.first::before { content: none; }
+  .table td[data-label="Omschrijving"] { flex-direction: column; gap: var(--space-1); text-align: left !important; }
+  .toggle { display: inline-grid; place-items: center; width: 44px; height: 44px; margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--text-secondary); cursor: pointer; }
+  .toggle svg { transition: transform var(--duration-fast) var(--ease-standard); }
+  .table tr[data-open] .toggle svg { transform: rotate(180deg); }
+  .table td.extra { display: none; }
+  .table tr[data-open] td.extra { display: flex; }
 }
 
 .dropNote { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); }
@@ -36,5 +55,3 @@
 .previewTable td { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
 .skipped { margin: 0; padding-left: var(--space-5); color: var(--text-secondary); font-size: var(--text-sm); max-height: 120px; overflow: auto; }
 .summary { margin: 0; font-size: var(--text-sm); }
-.priceEdit { display: flex; justify-content: flex-end; width: 100%; text-align: right; font-variant-numeric: tabular-nums; }
-@media (max-width: 640px) { .priceEdit { justify-content: flex-end; } }

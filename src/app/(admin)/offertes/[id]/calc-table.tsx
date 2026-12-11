@@ -121,24 +121,25 @@ export function CalcTable({
               </th>
               <th scope="col">Post</th>
               <th scope="col">Omschrijving</th>
-              <th scope="col" className={styles.hideSm}>Aard</th>
+              <th scope="col">Aard</th>
               <th scope="col" className={styles.num}>Aantal</th>
               <th scope="col">Status</th>
               <th scope="col" className={`${styles.num} ${styles.hideSm}`}>Eenheidsprijs</th>
               <th scope="col" className={styles.num}>Totaal</th>
+              <th scope="col"><span className={styles.srOnly}>Acties</span></th>
             </tr>
           </thead>
           <tbody>
             {visible.length === 0 && (
-              <tr><td colSpan={8} className={styles.noLines}>Geen lijnen in dit filter.</td></tr>
+              <tr><td colSpan={9} className={styles.noLines}>Geen lijnen in dit filter.</td></tr>
             )}
             {visible.map((l) => {
               if (isStructure(l)) {
                 return (
-                  <tr key={l.id} className={l.line_type === "titel" ? styles.rowTitle : styles.rowText}>
-                    <td />
-                    <td className={styles.code}>{l.position_code}</td>
-                    <td colSpan={6} style={{ paddingLeft: `calc(var(--space-4) + ${l.depth} * var(--space-5))` }}>{l.name}</td>
+                  <tr key={l.id} className={`${styles.crow} ${l.line_type === "titel" ? styles.rowTitle : styles.rowText}`}>
+                    <td className={styles.cCheck} />
+                    <td className={`${styles.code} ${styles.cCode}`}>{l.position_code}</td>
+                    <td colSpan={7} className={styles.cDesc} style={{ paddingLeft: `calc(var(--space-4) + ${l.depth} * var(--space-5))` }}>{l.name}</td>
                   </tr>
                 );
               }
@@ -146,14 +147,14 @@ export function CalcTable({
               const done = filled(l);
               const total = l.unit_price != null && l.quantity != null ? round2(l.unit_price * l.quantity) : null;
               return (
-                <tr key={l.id} className={!pm && !done ? styles.rowEmpty : undefined}>
-                  <td className={styles.colCheck}>
+                <tr key={l.id} className={`${styles.crow} ${!pm && !done ? styles.rowEmpty : ""}`}>
+                  <td className={`${styles.colCheck} ${styles.cCheck}`}>
                     {editable && !pm && !done && (
                       <Checkbox aria-label={`${l.name} selecteren`} checked={selected.has(l.id)} onCheckedChange={(on) => toggle(l.id, on === true)} />
                     )}
                   </td>
-                  <td className={styles.code}>{l.position_code}</td>
-                  <td style={{ paddingLeft: `calc(var(--space-4) + ${l.depth} * var(--space-5))` }}>
+                  <td className={`${styles.code} ${styles.cCode}`}>{l.position_code}</td>
+                  <td className={styles.cDesc} style={{ paddingLeft: `calc(var(--space-4) + ${l.depth} * var(--space-5))` }}>
                     <div className={styles.descCell}>
                       <span className={styles.descText}>
                         {l.name}
@@ -164,20 +165,22 @@ export function CalcTable({
                         )}
                         {l.article && <span className={styles.sub}>{l.article.number}</span>}
                       </span>
-                      {editable && !pm && (
-                        <Button variant="ghost" size="sm" aria-label={`Prijs bepalen voor ${l.name}`} onClick={() => setEditingId(l.id)}>
-                          <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
-                        </Button>
-                      )}
                     </div>
                   </td>
-                  <td className={styles.hideSm}>{l.meetcode}</td>
-                  <td className={styles.num}>{l.quantity != null ? `${l.quantity.toLocaleString("nl-BE")} ${l.unit ?? ""}` : ""}</td>
-                  <td>
+                  <td className={styles.cAard}>{l.meetcode}</td>
+                  <td className={`${styles.num} ${styles.cQty}`}>{l.quantity != null ? `${l.quantity.toLocaleString("nl-BE")} ${l.unit ?? ""}` : ""}</td>
+                  <td className={styles.cStatus}>
                     {pm ? <Badge size="sm">Pro memorie</Badge> : done ? <Badge size="sm" tone="success">Ingevuld</Badge> : <Badge size="sm" tone="warning">Leeg</Badge>}
                   </td>
-                  <td className={`${styles.num} ${styles.hideSm}`}>{l.unit_price != null && !pm ? eur.format(l.unit_price) : ""}</td>
-                  <td className={`${styles.num} ${styles.strong}`}>{total != null && !pm ? eur.format(total) : ""}</td>
+                  <td className={`${styles.num} ${styles.hideSm} ${styles.cPrice}`}>{l.unit_price != null && !pm ? eur.format(l.unit_price) : ""}</td>
+                  <td className={`${styles.num} ${styles.strong} ${styles.cTotal}`}>{total != null && !pm ? eur.format(total) : ""}</td>
+                  <td className={styles.cAct}>
+                    {editable && !pm && (
+                      <Button variant="ghost" size="sm" aria-label={`Prijs bepalen voor ${l.name}`} onClick={() => setEditingId(l.id)}>
+                        <Pencil size={14} strokeWidth={1.75} aria-hidden="true" />
+                      </Button>
+                    )}
+                  </td>
                 </tr>
               );
             })}

@@ -73,7 +73,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
             id={invoice.id}
             status={invoice.status}
             hasEmail={!!client?.email}
-            link={invoice.publicToken ? `${appUrl()}/q/${invoice.publicToken}/factuur` : undefined}
+            link={vordering ? (invoice.statement ? `${appUrl()}/v/${invoice.statement.token}/factuur` : undefined) : invoice.publicToken ? `${appUrl()}/q/${invoice.publicToken}/factuur` : undefined}
           />
 
           <div className={styles.block}>

@@ -34,3 +34,4 @@
   .page { background: none; }
   .wrap { padding: 0; }
 }
+.notice { margin: 0; padding: var(--space-4) var(--space-5); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-surface); color: var(--text-secondary); max-width: 65ch; }

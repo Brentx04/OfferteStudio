@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { Check } from "lucide-react";
 import { Button } from "@/components/arc/button/button";
 import { Input } from "@/components/arc/input/input";
@@ -36,6 +37,7 @@ export function DocumentEditor({ quoteId, vatRate: vatProp, validUntil: validPro
   const [error, setError] = useState<string>();
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
+  const [showPreview, setShowPreview] = useState(false);
   const { toast } = useToastStack();
 
   const edit = (set: (v: string) => void, v: string) => {
@@ -101,11 +103,19 @@ export function DocumentEditor({ quoteId, vatRate: vatProp, validUntil: validPro
         </div>
       </form>
 
-      <section className={styles.previewCol} aria-label="Voorbeeld van de offerte">
-        <FitToWidth width={PAGE_PX}>
-          <QuoteDocument data={preview} />
-        </FitToWidth>
-      </section>
+      <div className={styles.previewToggle}>
+        <Button type="button" variant="secondary" aria-expanded={showPreview} onClick={() => setShowPreview((v) => !v)}>
+          {showPreview ? "Voorbeeld verbergen" : "Voorbeeld tonen"}
+        </Button>
+        <Link href={`/offertes/${quoteId}/voorbeeld`} className={ui.muted}>Open de afdrukweergave</Link>
+      </div>
+      {showPreview && (
+        <section className={styles.previewCol} aria-label="Voorbeeld van de offerte">
+          <FitToWidth width={PAGE_PX}>
+            <QuoteDocument data={preview} />
+          </FitToWidth>
+        </section>
+      )}
     </div>
   );
 }

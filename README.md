@@ -7,7 +7,7 @@ Offertestudio is a quote and invoice tool for a construction and electrical comp
 - Node.js 20.9 or newer (Next.js 16 requirement). Node 26 LTS is what this project was developed on and works. There is no `engines` field in `package.json`.
 - npm (comes with Node).
 - A Supabase project (the free tier is enough).
-- Optional: a Resend account for sending real e-mail.
+- Optional, for sending real e-mail: a Gmail account with an app password (SMTP), or a Resend account.
 
 ## Setup
 
@@ -27,8 +27,10 @@ Offertestudio is a quote and invoice tool for a construction and electrical comp
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Anon (publishable) key |
    | `SUPABASE_SERVICE_ROLE_KEY` | Server only. Never prefix it with `NEXT_PUBLIC_` and never commit it |
    | `NEXT_PUBLIC_APP_URL` | Base URL used in client links, for example `http://localhost:3000` |
-   | `RESEND_API_KEY` | Optional. Without it no e-mail is sent and the app shows the client link instead |
-   | `EMAIL_FROM` | Optional. Sender, for example `Electro Technics <onboarding@resend.dev>`. Resend only allows your own domain once it is verified |
+   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | Optional. SMTP wins over Resend when `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` are set. Gmail: `smtp.gmail.com`, port `465`, your address and a 16-character app password (not your normal password). The sender is the company name plus `SMTP_USER`; `SMTP_FROM` overrides it |
+   | `RESEND_API_KEY` | Optional, used when SMTP is not set. Without SMTP and Resend no e-mail is sent and the app shows the client link instead |
+   | `EMAIL_FROM` | Optional, Resend only. Sender, for example `Electro Technics <onboarding@resend.dev>`. Resend only allows your own domain once it is verified |
+   | `ADMIN_NOTIFY_EMAIL` | Optional. Admin notification mails (client questions, quote decisions) go only to this address. Empty means in-app notifications only. The company e-mail is never used |
    | `CEBEO_CUSTOMER_NUMBER`, `CEBEO_USERNAME`, `CEBEO_PASSWORD` | Optional, server only. Credentials of the Cebeo price webservice. Without all three the Cebeo price refresh stays inactive and nothing is sent to Cebeo |
    | `CEBEO_ENDPOINT` | Optional. Overrides the default Cebeo endpoint |
 
@@ -81,9 +83,11 @@ Check the meetstaat parser against the two demo spreadsheets (it compares the re
 node scripts/check-meetstaat.mjs
 ```
 
-It should report that all 71 lines (layout A) and all 86 lines (layout B) match.
+`node scripts/check-pricing.mjs` checks 21 pricing rules in the same way.
 
-The script imports TypeScript files directly, so it needs a Node version that runs `.ts` files natively (it was run on Node 26).
+The meetstaat script should report that all 71 lines (layout A) and all 86 lines (layout B) match.
+
+Both scripts import TypeScript files directly, so it needs a Node version that runs `.ts` files natively (it was run on Node 26).
 
 ### Windows PowerShell
 
@@ -106,9 +110,9 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 1. Start the app and log in with the admin user. Open `/instellingen` and check the company details, accent colour and logo.
 2. Create a request (`/aanvragen`), then make a quote from it.
 3. In the quote builder (`/offertes/[id]`), add components from the inventory. Create or edit components on `/componenten` if needed. Edit the document texts and check the preview at `/offertes/[id]/voorbeeld`.
-4. Send the quote. With Resend configured the client gets an e-mail. Without it, the app shows the client link.
+4. Send the quote. With SMTP or Resend configured the client gets an e-mail. Without it, the app shows the client link.
 5. Open the client link `/q/[token]` in a private window and approve the quote.
-6. View the invoice at `/q/[token]/factuur` and in the admin at `/facturen/[id]`. Without Resend the invoice stays unsent until you send it from `/facturen/[id]`.
+6. View the invoice at `/q/[token]/factuur` and in the admin at `/facturen/[id]`. Without e-mail configured the invoice stays unsent until you send it from `/facturen/[id]`.
 7. Create a second quote and test the other client actions: ask a question, and reject with a request for an adjusted quote.
 8. Check `/inbox` for the question and the request, grouped under their request, and `/pipeline` to see the cards move between columns.
 9. Try the list tools: on `/pipeline` tick a few cards and move them with the bar at the bottom; on `/aanvragen` search and filter by status, or change a status on the detail page; on `/componenten`, `/facturen` and `/inbox` use the search field and filters.
@@ -123,10 +127,11 @@ Run the migrations and `seed-calculatie.mjs` first, so there are components and 
 2. Click "Meetstaat importeren". Check the suggested column mapping, adjust it if needed and import. A new quote version opens at `/offertes/[id]`.
 3. Fill the lines: assign a component, a supplier article or a free price, or mark a line as external (supplier, request status, received amount). Use the "Leeg" filter and the counter until no line is left empty. Pro memorie lines stay empty on purpose.
 4. Check the margins per category in the margins form. Open `/leveranciers`, change the price of an article, and see that the draft quote is recalculated.
-5. Send the quote. The total is rounded to a whole euro at that moment. Without Resend the app shows the client link.
+5. Send the quote. The total is rounded to a whole euro at that moment. Without e-mail configured the app shows the client link.
 6. Open `/q/[token]` in a private window and approve. The 10% invoice is created and the quote is put in a project (`/projecten`).
 7. In the project, create a progress statement for a month, fill in the current quantities, save and submit. Copy the link of the statement.
 8. Open the link `/v/[token]` in a private window and approve. Alternatively, upload a signed statement on the statement page.
-9. Create the invoice from the approved statement. At `/facturen/[id]` print the invoice and the statement as attachment (PDF through the browser print dialog), send them by hand and mark the invoice as sent.
+9. Create the invoice from the approved statement. At `/facturen/[id]` press send: the client gets a mail with a link to `/v/[token]/factuur`, where the printable statement (`/v/[token]/afdruk`) is linked as the PDF attachment. Without e-mail configured, print both through the browser print dialog and mark the invoice as sent.
+10. Back on the sent quote, use "Nieuwe versie maken" to test versions: after the new version is sent, the old client link shows a notice and no actions.
 
 To test the Cebeo price refresh you need real Cebeo credentials in `.env.local`. Without them the button answers that the key is missing.

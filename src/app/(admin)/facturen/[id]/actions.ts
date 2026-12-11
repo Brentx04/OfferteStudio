@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCompany } from "@/lib/company";
 import { appUrl, sendEmail } from "@/lib/email";
 import { isRealDate, loadInvoiceDocument } from "@/lib/invoice-data";
-import { invoiceEmail } from "@/lib/invoice-email";
+import { invoiceEmail, statementInvoiceEmail } from "@/lib/invoice-email";
 
 const MAX_TEXT = 4000;
 
@@ -67,22 +67,39 @@ export async function sendInvoice(id: string): Promise<{ ok?: true; error?: stri
   if (!loaded) return { error: "Factuur niet gevonden." };
   const { invoice } = loaded;
   if (invoice.status === "paid") return { error: "Deze factuur is al betaald." };
-  // A statement invoice has no public client page yet: it is sent by hand (see markInvoiceSent).
-  if (invoice.kind === "vordering" || !invoice.publicToken) return { error: "Deze factuur heeft geen klantlink. Download de PDF en verstuur ze zelf." };
+  const vordering = invoice.kind === "vordering";
+  // Quote invoices use the quote token, statement invoices the statement token.
+  const token = vordering ? invoice.statement?.token : invoice.publicToken;
+  if (!token) return { error: "Deze factuur heeft geen klantlink. Download de PDF en verstuur ze zelf." };
   if (!invoice.client?.email) return { error: "De klant heeft geen e-mailadres." };
 
   const company = await getCompany();
-  const { subject, html, text } = invoiceEmail(company, {
-    clientName: invoice.client.name,
-    invoiceNumber: invoice.number,
-    quoteNumber: invoice.quoteNumber,
-    percentage: invoice.percentage,
-    amountExcl: invoice.amountExcl,
-    vatRate: invoice.vatRate,
-    dueDate: invoice.dueDate,
-    reference: invoice.reference,
-    link: `${appUrl()}/q/${invoice.publicToken}/factuur`,
-  });
+  const mail =
+    vordering && invoice.statement
+      ? statementInvoiceEmail(company, {
+          clientName: invoice.client.name,
+          invoiceNumber: invoice.number,
+          statementNumber: invoice.statement.number,
+          projectLabel: invoice.project?.label ?? "",
+          period: invoice.statement.period,
+          amountExcl: invoice.amountExcl,
+          vatRate: invoice.vatRate,
+          dueDate: invoice.dueDate,
+          reference: invoice.reference,
+          link: `${appUrl()}/v/${token}/factuur`,
+        })
+      : invoiceEmail(company, {
+          clientName: invoice.client.name,
+          invoiceNumber: invoice.number,
+          quoteNumber: invoice.quoteNumber,
+          percentage: invoice.percentage,
+          amountExcl: invoice.amountExcl,
+          vatRate: invoice.vatRate,
+          dueDate: invoice.dueDate,
+          reference: invoice.reference,
+          link: `${appUrl()}/q/${token}/factuur`,
+        });
+  const { subject, html, text } = mail;
 
   // Deliberate resend: a unique key per click, so an earlier send never blocks it.
   const res = await sendEmail({

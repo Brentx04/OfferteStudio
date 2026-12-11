@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { Check } from "lucide-react";
 import { Button } from "@/components/arc/button/button";
 import { FileDropzone } from "@/components/arc/file-dropzone/file-dropzone";
@@ -40,6 +40,8 @@ export function SettingsForm({ company, calc }: { company: Company; calc: CalcSe
   const [reading, setReading] = useState(false);
   const [logoError, setLogoError] = useState("");
   const readId = useRef(0);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const previewId = useId();
   const [dropKey, setDropKey] = useState(0);
   const { toast } = useToastStack();
   const [address, setAddress] = useState(company.address ?? "");
@@ -114,7 +116,7 @@ export function SettingsForm({ company, calc }: { company: Company; calc: CalcSe
               <Input label="Postcode" name="postal_code" autoComplete="postal-code" value={postal} onChange={(e) => setPostal(e.target.value)} />
               <Input label="Gemeente" name="city" autoComplete="address-level2" value={city} onChange={(e) => setCity(e.target.value)} />
             </div>
-            <Input label="BTW-nummer" name="vat_number" autoComplete="off" spellCheck={false} value={vat} onChange={(e) => setVat(e.target.value)} />
+            <Input label="BTW-nummer" name="vat_number" autoComplete="off" spellCheck={false} placeholder="BE0123.456.789" value={vat} onChange={(e) => setVat(e.target.value)} />
             <div className={ui.formGrid}>
               <Input label="E-mail" name="email" autoComplete="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
               <Input label="Telefoon" name="phone" autoComplete="tel" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
@@ -234,7 +236,12 @@ export function SettingsForm({ company, calc }: { company: Company; calc: CalcSe
         </div>
 
         <aside className={styles.side} aria-label="Voorbeeld">
-          <div className={styles.preview}>
+          <div className={styles.previewToggle}>
+            <Button type="button" variant="ghost" aria-expanded={previewOpen} aria-controls={previewId} onClick={() => setPreviewOpen((o) => !o)}>
+              {previewOpen ? "Voorbeeld verbergen" : "Voorbeeld tonen"}
+            </Button>
+          </div>
+          <div id={previewId} className={styles.preview} data-open={previewOpen}>
             <div className={styles.previewHead}>
               <p className={styles.previewTitle}>Voorbeeld</p>
               <p className={styles.previewCaption}>Zo ziet de kop van je offertes en e-mails eruit.</p>

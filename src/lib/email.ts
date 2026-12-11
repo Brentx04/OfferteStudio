@@ -90,6 +90,8 @@ export type EmailContent = {
   quote?: { label: string; text: string }; // e.g. the client's own remark
   button?: { label: string; href: string };
   note?: string; // small print under the button
+  footerNote?: string; // why the reader gets this mail; defaults to the client wording
+  signoff?: boolean; // "Met vriendelijke groeten", default true (off for internal mails)
 };
 
 const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
@@ -214,13 +216,13 @@ ${quote}
 ${c.button ? button(c.button, accent) : ""}
 ${c.note ? `<p style="margin:22px 0 0;font-family:${FONT};font-size:14px;line-height:21px;color:${MUTED}">${esc(c.note)}</p>` : ""}
 ${fallback}
-<p style="margin:32px 0 0;font-family:${FONT};font-size:16px;line-height:25px;color:${INK}">Met vriendelijke groeten,<br><strong>${esc(company.name)}</strong></p>
+${c.signoff === false ? "" : `<p style="margin:32px 0 0;font-family:${FONT};font-size:16px;line-height:25px;color:${INK}">Met vriendelijke groeten,<br><strong>${esc(company.name)}</strong></p>`}
 </td></tr>
 </table>
 </td></tr>
 <tr><td style="padding:24px 8px 0">
 ${footer(company)}
-<p style="margin:14px 0 0;font-family:${FONT};font-size:11px;line-height:16px;color:#8a909b">U ontvangt deze e-mail omdat u bij ${esc(company.name)} een offerte aanvroeg.</p>
+<p style="margin:14px 0 0;font-family:${FONT};font-size:11px;line-height:16px;color:#8a909b">${esc(c.footerNote ?? `U ontvangt deze e-mail omdat u bij ${company.name} een offerte aanvroeg.`)}</p>
 </td></tr>
 </table>
 </td></tr>

@@ -13,6 +13,7 @@ import { Select } from "@/components/arc/select/select";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { InvoiceStatusBadge } from "@/components/ui/status-badge";
 import { eur, round2 } from "@/lib/money";
+import { formatDate } from "@/lib/format";
 import { matchesQuery } from "@/lib/search";
 import s from "./invoices.module.css";
 
@@ -57,10 +58,7 @@ const SORT_OPTIONS: { value: Sort; label: string }[] = [
   { value: "low", label: "Laagste bedrag" },
 ];
 
-// Fixed zone so server and client print the same day.
-const dateFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Brussels" });
 
-const day = (iso: string | null) => (iso ? dateFmt.format(new Date(iso)) : "–");
 
 function parse(params: URLSearchParams): Filters {
   const status = params.get("status") as Status;
@@ -195,11 +193,11 @@ export function InvoiceList({ rows }: { rows: InvoiceRow[] }) {
                   <td data-label="Bedrag incl. btw" className={s.num}>{eur.format(r.totalIncl)}</td>
                   <td data-label="Openstaand" className={s.num}>{eur.format(r.outstanding)}</td>
                   <td data-label="Status"><InvoiceStatusBadge status={r.status} size="sm" /></td>
-                  <td data-label="Datum" className={s.nowrap}>{day(r.createdAt)}</td>
-                  <td data-label="Vervaldatum" className={s.nowrap}>{day(r.dueDate)}</td>
+                  <td data-label="Datum" className={s.nowrap}>{formatDate(r.createdAt)}</td>
+                  <td data-label="Vervaldatum" className={s.nowrap}>{formatDate(r.dueDate)}</td>
                   <td data-label="Project" className={s.nowrap}>{r.project || "–"}</td>
-                  <td data-label="Verzonden" className={s.nowrap}>{day(r.sentAt)}</td>
-                  <td data-label="Betaald" className={s.nowrap}>{r.status === "paid" ? day(r.paidAt) : "–"}</td>
+                  <td data-label="Verzonden" className={s.nowrap}>{formatDate(r.sentAt)}</td>
+                  <td data-label="Betaald" className={s.nowrap}>{r.status === "paid" ? formatDate(r.paidAt) : "–"}</td>
                 </tr>
               ))}
             </tbody>

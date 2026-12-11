@@ -54,27 +54,14 @@
 }
 
 /* Detail page */
-.editor { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+.editor { display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; padding-bottom: var(--space-8); }
 .summary { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-surface); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); }
-.summaryGrid { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-4); font-variant-numeric: tabular-nums; }
-.summaryItem { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.summaryItem dt { color: var(--text-secondary); font-size: var(--text-sm); }
-.summaryItem dd { margin: 0; font-size: var(--text-lg); font-weight: 500; }
-.summaryStrong dd { font-size: var(--text-xl); }
 .sectionActions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 .atomList { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); }
 .atomList > * + * { border-top: 1px solid var(--border-subtle); }
-.atomBlock { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); min-width: 0; }
-.atomTop { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--space-3); align-items: end; }
-.atomNums { display: grid; grid-template-columns: 120px 100px minmax(0, 1fr) 140px; gap: var(--space-3); align-items: start; }
-.atomSupplier { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; }
-.atomButtons { align-self: end; min-height: var(--control-height-md); align-items: center; display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.fixedPrice, .lineTotal, .linked { display: grid; align-content: start; min-width: 0; font-variant-numeric: tabular-nums; }
 .fixedLabel { margin-bottom: var(--space-2); color: var(--foreground); font-size: var(--text-sm); font-weight: 500; line-height: var(--leading-body); }
 .fixedValue { display: flex; align-items: center; min-height: var(--control-height-md); font-weight: 500; overflow-wrap: anywhere; }
-.lineTotal { text-align: right; }
-.lineTotal .fixedValue { justify-content: flex-end; }
 
 .kids { display: flex; flex-direction: column; gap: var(--space-3); }
 .kidRow { display: grid; grid-template-columns: minmax(0, 1fr) 110px 110px auto; gap: var(--space-3); align-items: end; padding-bottom: var(--space-3); border-bottom: 1px solid var(--border-subtle); }
@@ -89,18 +76,61 @@
 .hitMain { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
 .hitPrice { display: flex; flex-direction: column; align-items: flex-end; flex: none; font-variant-numeric: tabular-nums; text-align: right; }
 
-.saveBar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; background: var(--background); border-top: 1px solid var(--border-subtle); }
 .saveText { min-width: 0; font-size: var(--text-sm); color: var(--text-secondary); }
 
 @media (max-width: 720px) {
-  .atomTop { grid-template-columns: minmax(0, 1fr); }
-  .atomNums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .atomSupplier { grid-template-columns: minmax(0, 1fr); }
-  .lineTotal { text-align: left; }
-  .lineTotal .fixedValue { justify-content: flex-start; }
   .kidRow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .kidName { grid-column: 1 / -1; padding-bottom: 0; }
   .kidAdd { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .kidAdd > :first-child { grid-column: 1 / -1; }
   .saveBar > button { flex: 1 1 auto; }
+}
+
+/* Summary: breakdown small and muted on the left, the two prices large on the right */
+.summaryTop { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
+.breakdown { margin: 0; flex: 1 1 240px; min-width: 0; color: var(--text-secondary); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.summaryTotals { margin: 0; display: flex; gap: var(--space-8); font-variant-numeric: tabular-nums; }
+.summaryItem { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.summaryItem dt { color: var(--text-secondary); font-size: var(--text-sm); }
+.summaryItem dd { margin: 0; font-size: var(--text-xl); font-weight: 500; }
+
+/* Atoms: one table-like row per atom, stacked cards under 768px */
+.atomHead, .atomRow { display: grid; grid-template-columns: 140px minmax(160px, 1.6fr) 84px 72px 112px minmax(90px, 1fr) minmax(100px, 1fr) auto; gap: var(--space-3); align-items: start; padding: var(--space-3) var(--space-4); min-width: 0; }
+.atomHead { background: var(--surface-muted); color: var(--text-secondary); font-size: var(--text-sm); border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+.atomList { overflow-x: auto; }
+.atomRow input[inputmode="decimal"] { text-align: right; font-variant-numeric: tabular-nums; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.fixedPrice, .linked { display: grid; align-content: start; min-width: 0; font-variant-numeric: tabular-nums; }
+.fixedPrice .fixedValue { justify-content: flex-end; }
+.atomButtons { display: flex; flex-wrap: nowrap; gap: var(--space-1); align-items: center; min-height: var(--control-height-md); }
+.btnText { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* On desktop the header row names the columns, so the field labels are only for assistive tech. */
+@media (min-width: 768px) {
+  .atomRow label, .atomRow .fixedLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+  .atomList { min-width: 0; }
+  .atomHead, .atomRow { min-width: 900px; }
+}
+@media (max-width: 767px) {
+  .atomHead { display: none; }
+  .atomRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .atomRow > :nth-child(2), .atomRow > :nth-child(7), .atomRow > :nth-child(8) { grid-column: 1 / -1; }
+  .atomRow > :nth-child(8) { min-height: 0; }
+  .atomRow .fixedPrice .fixedValue { justify-content: flex-start; }
+  .btnText { position: static; width: auto; height: auto; clip-path: none; overflow: visible; }
+  .atomButtons { flex-wrap: wrap; }
+}
+
+.saveBar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); margin: 0 calc(var(--space-4) * -1); background: var(--background); border-top: 1px solid var(--border); }
+
+/* List card: text left, one muted price row and the edit link right */
+.headMain { min-width: 0; flex: 1 1 280px; }
+.side { flex-direction: row; justify-content: flex-end; }
+.priceRow { margin: 0; color: var(--text-secondary); font-size: var(--text-sm); font-variant-numeric: tabular-nums; text-align: right; }
+.priceRow .sub { text-align: right; }
+.filters { display: flex; gap: var(--space-3); min-width: 0; }
+.filters > * { flex: 1 1 0; min-width: 0; }
+.chevOpen { transform: rotate(180deg); }
+@media (max-width: 600px) {
+  .filters { width: 100%; }
+  .priceRow { text-align: left; }
 }

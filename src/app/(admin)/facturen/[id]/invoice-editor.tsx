@@ -108,7 +108,7 @@ export function PreviewLink({ href }: { href: string }) {
 
 type Sent = { emailed?: boolean; emailNote?: string };
 
-// Without a link the invoice has no public page (statement invoice): it is sent by hand and only marked as sent here.
+// Without a link the invoice has no public page: it is sent by hand and only marked as sent here.
 export function InvoiceActions({ id, status, hasEmail, link }: { id: string; status: string; hasEmail: boolean; link?: string }) {
   const [sent, setSent] = useState<Sent>();
   const [error, setError] = useState<string>();

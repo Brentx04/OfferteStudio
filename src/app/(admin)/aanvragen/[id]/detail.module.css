@@ -1,8 +1,8 @@
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-8); align-items: start; }
 .info { display: grid; gap: var(--space-3); margin: 0; }
-.info div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--space-3); font-size: var(--text-sm); }
+.info div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); font-size: var(--text-sm); }
 .info dt { color: var(--text-secondary); }
-.info dd { margin: 0; overflow-wrap: anywhere; }
+.info dd { margin: 0; overflow-wrap: break-word; }
 .name { font-size: var(--text-lg); font-weight: 500; margin: 0 0 var(--space-4); }
 .notes { margin: var(--space-4) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); color: var(--text-secondary); white-space: pre-wrap; }
 @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); } }
@@ -10,7 +10,8 @@
 @media (max-width: 600px) { .status { min-width: 0; width: 100%; } }
 .types { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .typesLegend { padding: 0; margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: 500; }
-.typesGrid { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); }
+.typesGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3) var(--space-6); }
+.srOnly { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .invRow { flex-wrap: wrap; }
 .invNumber { white-space: nowrap; overflow-wrap: normal; }
 .invEnd { flex-wrap: wrap; min-width: 0; margin-left: auto; }
@@ -24,3 +25,9 @@
   .docRow { flex-direction: column; align-items: stretch; padding: var(--space-4); }
   .docEnd { justify-content: flex-start; }
 }
+
+/* Quote versions */
+.version { color: var(--text-secondary); font-weight: 400; }
+.superseded { opacity: 0.65; }
+.docName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.docMain { flex: 1 1 0; }

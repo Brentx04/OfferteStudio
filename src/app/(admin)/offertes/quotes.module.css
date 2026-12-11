@@ -10,7 +10,10 @@
 .row:hover { background: var(--surface-muted); }
 .nowrap { white-space: nowrap; }
 .muted { color: var(--text-secondary); }
-.clip { max-width: 18rem; overflow-wrap: anywhere; }
+.clip { overflow-wrap: anywhere; }
+.titleCol { min-width: 220px; }
+.statusCell { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.sub { color: var(--text-secondary); font-size: var(--text-sm); white-space: nowrap; }
 .version { color: var(--text-secondary); }
 
 /* The number link stretches over the whole row so the row is one click target. */
@@ -32,5 +35,6 @@
   .table td[data-label]::before { content: attr(data-label); color: var(--text-secondary); text-align: left; flex: none; }
   .table td.first { font-size: var(--text-base); padding-bottom: var(--space-2); justify-content: flex-start; text-align: left; }
   .table td.first::before { content: none; }
-  .clip { max-width: none; }
+  .titleCol { min-width: 0; }
+  .statusCell { align-items: flex-end; }
 }

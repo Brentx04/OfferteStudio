@@ -19,12 +19,14 @@ type Props = {
   /** Editable mode: the typed text per line id. Without it the table is read-only. */
   texts?: Record<string, string>;
   onText?: (id: string, text: string) => void;
+  /** Show Vorig totaal and Cumul on wide screens. Print and the client page always show everything. */
+  showAll?: boolean;
 };
 
 const eurFmt = (n: number) => eur.format(n);
 
 /** The statement as the real vorderingsstaat shows it. No hooks, so server pages can render it read-only. */
-export function StatementTable({ lines, texts, onText }: Props) {
+export function StatementTable({ lines, texts, onText, showAll = true }: Props) {
   const editable = !!texts && !!onText;
   const values = (l: TableLine): ProgressValues => ({
     planned_qty: l.planned_qty,
@@ -36,7 +38,7 @@ export function StatementTable({ lines, texts, onText }: Props) {
 
   return (
     <div className={styles.scroll} role="region" aria-label="Vorderingsstaat" tabIndex={0}>
-      <table className={styles.table}>
+      <table className={`${styles.table} ${showAll ? "" : styles.compact}`}>
         <thead>
           <tr>
             <th scope="col" className={styles.desc}>Omschrijving</th>
@@ -46,9 +48,9 @@ export function StatementTable({ lines, texts, onText }: Props) {
             <th scope="col" className={styles.num}>Totaal</th>
             <th scope="col" className={styles.num}>Eenheidsprijs</th>
             <th scope="col" className={styles.num}>Voorzien totaal</th>
-            <th scope="col" className={styles.num}>Vorig totaal</th>
+            <th scope="col" className={`${styles.num} ${styles.extra}`}>Vorig totaal</th>
             <th scope="col" className={styles.num}>Huidig totaal</th>
-            <th scope="col" className={styles.num}>Cumul</th>
+            <th scope="col" className={`${styles.num} ${styles.extra}`}>Cumul</th>
           </tr>
         </thead>
         <tbody>
@@ -70,9 +72,9 @@ export function StatementTable({ lines, texts, onText }: Props) {
                     </span>
                   )}
                 </th>
-                <td className={styles.num}>{fmtQty(l.planned_qty)}{l.unit ? ` ${l.unit}` : ""}</td>
-                <td className={styles.num}>{fmtQty(l.previous_qty)}</td>
-                <td className={styles.num}>
+                <td className={styles.num} data-label="Voorzien">{fmtQty(l.planned_qty)}{l.unit ? ` ${l.unit}` : ""}</td>
+                <td className={styles.num} data-label="Vorige">{fmtQty(l.previous_qty)}</td>
+                <td className={`${styles.num} ${styles.current}`} data-label="Huidige">
                   {editable ? (
                     <input
                       className={styles.input}
@@ -87,24 +89,24 @@ export function StatementTable({ lines, texts, onText }: Props) {
                     fmtQty(l.current_qty)
                   )}
                 </td>
-                <td className={styles.num}>{fmtQty(m.totalQty)}</td>
-                <td className={styles.num}>{eurFmt(l.unit_price)}</td>
-                <td className={styles.num}>{eurFmt(m.plannedAmount)}</td>
-                <td className={styles.num}>{eurFmt(m.previousAmount)}</td>
-                <td className={styles.num}>{eurFmt(m.currentAmount)}</td>
-                <td className={styles.num}>{eurFmt(m.cumulativeAmount)}</td>
+                <td className={styles.num} data-label="Totaal">{fmtQty(m.totalQty)}</td>
+                <td className={`${styles.num} ${styles.secondary}`} data-label="Eenheidsprijs">{eurFmt(l.unit_price)}</td>
+                <td className={`${styles.num} ${styles.secondary}`} data-label="Voorzien totaal">{eurFmt(m.plannedAmount)}</td>
+                <td className={`${styles.num} ${styles.secondary} ${styles.extra}`} data-label="Vorig totaal">{eurFmt(m.previousAmount)}</td>
+                <td className={styles.num} data-label="Huidig totaal">{eurFmt(m.currentAmount)}</td>
+                <td className={`${styles.num} ${styles.secondary} ${styles.extra}`} data-label="Cumul">{eurFmt(m.cumulativeAmount)}</td>
               </tr>
             );
           })}
         </tbody>
         <tfoot>
           <tr>
-            <th scope="row" className={styles.desc}>Totaal</th>
-            <td colSpan={5} />
-            <td className={styles.num}>{eurFmt(totals.planned)}</td>
-            <td className={styles.num}>{eurFmt(totals.previous)}</td>
-            <td className={styles.num}>{eurFmt(totals.current)}</td>
-            <td className={styles.num}>{eurFmt(totals.cumulative)}</td>
+            <th scope="row" className={`${styles.desc} ${styles.totalHead}`}>Totaal</th>
+            <td colSpan={5} className={styles.spacer} />
+            <td className={styles.num} data-label="Voorzien totaal">{eurFmt(totals.planned)}</td>
+            <td className={`${styles.num} ${styles.extra}`} data-label="Vorig totaal">{eurFmt(totals.previous)}</td>
+            <td className={styles.num} data-label="Huidig totaal">{eurFmt(totals.current)}</td>
+            <td className={`${styles.num} ${styles.extra}`} data-label="Cumul">{eurFmt(totals.cumulative)}</td>
           </tr>
         </tfoot>
       </table>

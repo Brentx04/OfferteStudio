@@ -221,7 +221,7 @@ function EditorBody({
   const hasPrice = line.line_type !== "open" || line.sourcing === "extern";
 
   return (
-    <div className={styles.editor}>
+    <div className={styles.lineEditor}>
       <p className={styles.editorMeta}>
         {line.quantity != null ? `${line.quantity.toLocaleString("nl-BE")} ${line.unit ?? ""}`.trim() : "Pro memorie"}
         {line.meetcode ? ` (${line.meetcode})` : ""}

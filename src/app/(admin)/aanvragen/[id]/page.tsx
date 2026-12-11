@@ -7,8 +7,9 @@ import { Button } from "@/components/arc/button/button";
 import { ButtonLink } from "@/components/ui/button-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { Section } from "@/components/ui/section";
-import { InvoiceStatusBadge, QuoteStatusBadge, RequestStatusBadge } from "@/components/ui/status-badge";
+import { InvoiceStatusBadge, QuoteStatusBadge } from "@/components/ui/status-badge";
 import ui from "@/components/ui/ui.module.css";
+import { formatDate } from "@/lib/format";
 import { eur, invoiceNumber, quoteNumber, round2 } from "@/lib/money";
 import { createQuote } from "../actions";
 import styles from "./detail.module.css";
@@ -20,7 +21,7 @@ type Req = {
   id: string; title: string; notes: string | null; status: string; work_types: string[];
   clients: { name: string; email: string; phone: string | null; address: string | null; vat_number: string | null } | null;
   quotes: {
-    id: string; number: number; status: string; created_at: string;
+    id: string; number: number; version: number | null; status: string; created_at: string;
     invoices: Inv | Inv[] | null;
   }[];
 };
@@ -29,7 +30,7 @@ type Inv = { id: string; number: number; status: string; amount_excl_vat: number
 export default async function RequestPage({ params }: PageProps<"/aanvragen/[id]">) {
   const { id } = await params;
   const supabase = await createClient();
-  const COLS = "id, title, notes, status, clients(name, email, phone, address, vat_number), quotes(id, number, status, created_at, invoices(id, number, status, amount_excl_vat, vat_rate, created_at))";
+  const COLS = "id, title, notes, status, clients(name, email, phone, address, vat_number), quotes(id, number, version, status, created_at, invoices(id, number, status, amount_excl_vat, vat_rate, created_at))";
   let { data: req, error } = await supabase.from("requests").select(`${COLS}, work_types`).eq("id", id).maybeSingle<Req>();
   // Before migration 20261209120000 the column is missing: load the request without it.
   const hasWorkTypes = !isMissingWorkTypes(error);
@@ -47,11 +48,12 @@ export default async function RequestPage({ params }: PageProps<"/aanvragen/[id]
     kind: d.kind,
     file_name: d.file_name,
     size_bytes: d.size_bytes,
-    date: new Date(d.uploaded_at).toLocaleDateString("nl-BE", { timeZone: "Europe/Brussels", day: "numeric", month: "short", year: "numeric" }),
+    date: formatDate(d.uploaded_at),
   }));
 
   const c = req.clients;
   const quotes = [...req.quotes].sort((a, b) => b.number - a.number);
+  const latestVersion = Math.max(1, ...quotes.map((q) => q.version ?? 1));
   // Invoices via quotes (voorschot) plus those of the request's project (incl. vordering), deduped.
   const { data: project } = await supabase.from("projects").select("id").eq("request_id", id).limit(1).maybeSingle();
   const { data: projectInvoices } = project
@@ -68,7 +70,6 @@ export default async function RequestPage({ params }: PageProps<"/aanvragen/[id]
       <PageHeader
         back={{ href: "/aanvragen", label: "Aanvragen" }}
         title={req.title}
-        badge={<RequestStatusBadge status={req.status} />}
         description={c ? `Aanvraag van ${c.name}` : undefined}
         action={<StatusSelect id={req.id} status={req.status} />}
       />
@@ -85,8 +86,11 @@ export default async function RequestPage({ params }: PageProps<"/aanvragen/[id]
           ) : (
             <div className={ui.group}>
               {quotes.map((q) => (
-                <Link key={q.id} href={`/offertes/${q.id}`} className={ui.rowLink}>
-                  <span className={ui.rowTitle}>{quoteNumber(q.number, q.created_at)}</span>
+                <Link key={q.id} href={`/offertes/${q.id}`} className={`${ui.rowLink} ${(q.version ?? 1) < latestVersion ? styles.superseded : ""}`}>
+                  <span className={ui.rowTitle}>
+                    {quoteNumber(q.number, q.created_at)}
+                    {latestVersion > 1 && <span className={styles.version}> v{q.version ?? 1}</span>}
+                  </span>
                   <div className={ui.rowEnd}>
                     <QuoteStatusBadge status={q.status} />
                     <ChevronRight size={16} strokeWidth={1.75} aria-hidden="true" />

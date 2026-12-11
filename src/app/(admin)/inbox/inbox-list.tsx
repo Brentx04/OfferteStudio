@@ -7,9 +7,9 @@ import { Button } from "@/components/arc/button/button";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
 import { SearchField } from "@/components/arc/search-field/search-field";
 import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
-import { RequestStatusBadge } from "@/components/ui/status-badge";
 import ui from "@/components/ui/ui.module.css";
 import type { InboxGroup } from "@/lib/inbox";
+import { statusLabel } from "@/lib/pipeline";
 import { matchesQuery } from "@/lib/search";
 import { GroupReadButton } from "./read-button";
 import s from "./inbox.module.css";
@@ -21,8 +21,23 @@ const VISIBLE = 4;
 // Fixed zone so server and client print the same time.
 const when = new Intl.DateTimeFormat("nl-BE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Brussels" });
 
-const tone = (t: string) => (t === "quote_approved" ? "success" : t === "quote_rejected" ? "danger" : t === "revision_request" ? "warning" : "info");
-const kind = (t: string) => ({ question: "Vraag", quote_approved: "Goedgekeurd", quote_rejected: "Geweigerd", revision_request: "Aanpassing gevraagd" })[t] ?? t;
+const TONES: Record<string, "success" | "danger" | "warning" | "info"> = {
+  quote_approved: "success",
+  statement_approved: "success",
+  quote_rejected: "danger",
+  statement_rejected: "danger",
+  revision_request: "warning",
+};
+const KINDS: Record<string, string> = {
+  question: "Vraag",
+  quote_approved: "Goedgekeurd",
+  quote_rejected: "Geweigerd",
+  revision_request: "Aanpassing gevraagd",
+  statement_approved: "Vorderingsstaat goedgekeurd",
+  statement_rejected: "Vorderingsstaat afgekeurd",
+};
+const tone = (t: string) => TONES[t] ?? "info";
+const kind = (t: string) => KINDS[t] ?? t;
 
 const matches = (g: InboxGroup, q: string) =>
   matchesQuery(q, [
@@ -78,6 +93,9 @@ export function InboxList({ groups }: { groups: InboxGroup[] }) {
             const open = expanded.has(g.requestId) || g.entries.length <= VISIBLE;
             const entries = open ? g.entries : g.entries.slice(-VISIBLE);
             const hidden = g.entries.length - entries.length;
+            // The request status is only shown when the newest entry does not already say the same.
+            const last = g.entries[g.entries.length - 1];
+            const showStatus = g.status !== "" && (!last || kind(last.kind) !== statusLabel(g.status));
             return (
               <article key={g.requestId} className={s.card}>
                 <header className={s.head}>
@@ -86,9 +104,12 @@ export function InboxList({ groups }: { groups: InboxGroup[] }) {
                       <h2 className={s.title}>
                         <Link href={`/aanvragen/${g.requestId}`} className={s.titleLink}>{g.title}</Link>
                       </h2>
-                      {g.status && <RequestStatusBadge size="sm" status={g.status} />}
                     </div>
-                    {g.client && <span className={s.meta}>{g.client.name} · {g.client.email}</span>}
+                    {(g.client || showStatus) && (
+                      <span className={s.meta}>
+                        {[g.client && `${g.client.name} · ${g.client.email}`, showStatus && `Status: ${statusLabel(g.status)}`].filter(Boolean).join(" · ")}
+                      </span>
+                    )}
                   </div>
                   {g.unread > 0 && (
                     <div className={s.headEnd}>

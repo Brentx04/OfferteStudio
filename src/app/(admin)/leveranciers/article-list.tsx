@@ -1,7 +1,7 @@
 "use client";
 
 import { useDeferredValue, useMemo, useState, useTransition } from "react";
-import { RefreshCw } from "lucide-react";
+import { ChevronDown, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";
 import { EmptyState } from "@/components/arc/empty-state/empty-state";
@@ -10,6 +10,7 @@ import { SearchField } from "@/components/arc/search-field/search-field";
 import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
 import { useToastStack } from "@/components/arc/toast-stack/toast-stack";
 import { ListToolbar } from "@/components/ui/list-toolbar";
+import { formatDate } from "@/lib/format";
 import { matchesQuery } from "@/lib/search";
 import { parseDecimal } from "@/lib/suppliers/parse-price-list";
 import styles from "./leveranciers.module.css";
@@ -29,14 +30,15 @@ export type ArticleView = {
 export type SupplierView = { id: string; code: string; name: string; configured: boolean; remote: boolean; articles: ArticleView[] };
 
 const offertes = (n: number) => `${n} ${n === 1 ? "offerte" : "offertes"} in opmaak herberekend`;
-const SHOWN = 200;
+const SHOWN = 20;
+const STEP = 50;
 const priceText = (n: number) => `€ ${n.toLocaleString("nl-BE", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`;
-const dateText = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("nl-BE");
 
 export function ArticleList({ suppliers }: { suppliers: SupplierView[] }) {
   const [supplierId, setSupplierId] = useState(suppliers[0]!.id);
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(SHOWN);
+  const [open, setOpen] = useState<string | null>(null);
   const [refreshing, startRefresh] = useTransition();
   const deferredQuery = useDeferredValue(query);
   const { toast } = useToastStack();
@@ -85,7 +87,7 @@ export function ArticleList({ suppliers }: { suppliers: SupplierView[] }) {
             {supplier.remote ? (
               supplier.configured
                 ? <Badge tone="success" size="sm">Koppeling actief</Badge>
-                : <Badge tone="warning" size="sm">Koppeling niet actief: sleutel ontbreekt</Badge>
+                : <Badge tone="warning" size="sm">Niet gekoppeld</Badge>
             ) : (
               <Badge size="sm">Import</Badge>
             )}
@@ -101,15 +103,12 @@ export function ArticleList({ suppliers }: { suppliers: SupplierView[] }) {
         <div className={styles.statusActions}>
           <ImportDialog supplierId={supplier.id} supplierName={supplier.name} />
           {supplier.remote && (
-            <Button
-              variant="secondary"
-              onClick={refresh}
-              loading={refreshing}
-              disabled={!supplier.configured}
-              title={supplier.configured ? undefined : "Beschikbaar zodra de Cebeo-sleutel is ingesteld."}
-            >
-              <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" /> Prijzen vernieuwen via {supplier.name}
-            </Button>
+            <div className={styles.refresh}>
+              <Button variant="secondary" onClick={refresh} loading={refreshing} disabled={!supplier.configured} aria-describedby={supplier.configured ? undefined : "refresh-hint"}>
+                <RefreshCw size={16} strokeWidth={1.75} aria-hidden="true" /> Prijzen vernieuwen via {supplier.name}
+              </Button>
+              {!supplier.configured && <span id="refresh-hint" className={styles.refreshHint}>Beschikbaar zodra de koppeling actief is</span>}
+            </div>
           )}
         </div>
       </section>
@@ -140,12 +139,17 @@ export function ArticleList({ suppliers }: { suppliers: SupplierView[] }) {
                 </thead>
                 <tbody>
                   {shown.slice(0, limit).map((a) => (
-                    <tr key={`${a.id}-${a.price}`}>
-                      <td data-label="Artikelnummer" className={styles.number}>{a.number}</td>
+                    <tr key={`${a.id}-${a.price}`} data-open={open === a.id ? "" : undefined}>
+                      <td data-label="Artikelnummer" className={styles.first}>
+                        <span className={styles.number}>{a.number}</span>
+                        <button type="button" className={styles.toggle} aria-expanded={open === a.id} aria-label={`Details van ${a.number}`} onClick={() => setOpen(open === a.id ? null : a.id)}>
+                          <ChevronDown size={16} strokeWidth={1.75} aria-hidden="true" />
+                        </button>
+                      </td>
                       <td data-label="Omschrijving">{a.description}</td>
-                      <td data-label="Fabrikant">{a.manufacturer ?? ""}</td>
-                      <td data-label="Eenheid">{a.unit}</td>
-                      <td data-label="Prijs" className={`${styles.right} ${styles.nowrap}`}>
+                      <td data-label="Fabrikant" className={styles.extra}>{a.manufacturer ?? ""}</td>
+                      <td data-label="Eenheid" className={styles.extra}>{a.unit}</td>
+                      <td data-label="Prijs" className={`${styles.right} ${styles.nowrap} ${styles.priceCell}`}>
                         <div className={styles.priceEdit}>
                         <InlineEdit
                           variant="body"
@@ -156,8 +160,8 @@ export function ArticleList({ suppliers }: { suppliers: SupplierView[] }) {
                         />
                         </div>
                       </td>
-                      <td data-label="Prijsdatum" className={styles.nowrap}>{dateText(a.priceDate)}</td>
-                      <td data-label="Gebruikt in" className={styles.right}>{a.components === 1 ? "1 component" : `${a.components} componenten`}</td>
+                      <td data-label="Prijsdatum" className={`${styles.nowrap} ${styles.extra}`}>{formatDate(a.priceDate)}</td>
+                      <td data-label="Gebruikt in" className={`${styles.right} ${styles.extra}`}>{a.components === 1 ? "1 component" : `${a.components} componenten`}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -166,7 +170,7 @@ export function ArticleList({ suppliers }: { suppliers: SupplierView[] }) {
           )}
           {shown.length > limit && (
             <div className={styles.more}>
-              <Button variant="secondary" onClick={() => setLimit((l) => l + SHOWN)}>Toon meer ({shown.length - limit} resterend)</Button>
+              <Button variant="secondary" onClick={() => setLimit((l) => l + STEP)}>Toon meer ({shown.length - limit} resterend)</Button>
             </div>
           )}
         </>

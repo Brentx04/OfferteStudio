@@ -34,6 +34,20 @@ async function Content({ params }: { params: PageProps<"/q/[token]">["params"] }
   const { doc, quote } = loaded;
   const totals = documentTotals(doc);
 
+  // A newer version that was already sent replaces this one: only that one can still be answered.
+  const admin = createAdminClient();
+  const { data: self } = await admin.from("quotes").select("request_id, version").eq("id", quote.id).maybeSingle();
+  let superseded = false;
+  if (self) {
+    const { count } = await admin
+      .from("quotes")
+      .select("id", { count: "exact", head: true })
+      .eq("request_id", self.request_id)
+      .gt("version", self.version ?? 1)
+      .neq("status", "draft");
+    superseded = (count ?? 0) > 0;
+  }
+
   let invoiceHref: string | undefined;
   if (quote.status === "approved") {
     const { data: invoice } = await createAdminClient().from("invoices").select("id").eq("quote_id", quote.id).maybeSingle();
@@ -47,6 +61,11 @@ async function Content({ params }: { params: PageProps<"/q/[token]">["params"] }
         <ThemeToggle />
       </div>
       <div className={styles.wrap}>
+        {superseded && (
+          <p className={styles.notice} role="status">
+            Er is een nieuwere versie van deze offerte. Bekijk de recentste versie via de link in uw laatste e-mail.
+          </p>
+        )}
         <div className={styles.intro}>
           <h1 className={styles.title}>Uw offerte van {doc.company.name}</h1>
           <p className={styles.lead}>
@@ -74,7 +93,7 @@ async function Content({ params }: { params: PageProps<"/q/[token]">["params"] }
               <div className={styles.row}><span>BTW{doc.vatRate}%</span><span className={styles.rowValue}>{eur.format(totals.vat)}</span></div>
             </div>
             {doc.validUntil && <p className={styles.valid}>Geldig tot {dateFmt.format(new Date(doc.validUntil))}.</p>}
-            <ClientActions token={token} status={quote.status} invoiceHref={invoiceHref} />
+            {!superseded && <ClientActions token={token} status={quote.status} invoiceHref={invoiceHref} />}
           </aside>
         </div>
       </div>

@@ -25,7 +25,7 @@ export type InvoiceInfo = {
   // Public invoice page token. Only quote invoices have one.
   publicToken: string | null;
   project: { id: string; label: string; name: string } | null;
-  statement: { id: string; label: string } | null;
+  statement: { id: string; label: string; token: string; number: number; period: string } | null;
   percentage: number;
   amountExcl: number;
   vatRate: number;
@@ -161,7 +161,7 @@ type ProjectContext = {
   client: NonNullable<DocClient> | null;
   baseQuoteNumber: string | null;
   project: { id: string; label: string; name: string } | null;
-  statement: { id: string; label: string } | null;
+  statement: { id: string; label: string; token: string; number: number; period: string } | null;
 };
 
 // Project, client, base quote and statement of a statement invoice, in separate queries because the
@@ -172,17 +172,17 @@ async function loadProjectContext(supabase: any, projectId: string | null, state
   if (!projectId) return empty;
   const [{ data: project }, { data: st }] = await Promise.all([
     supabase.from("projects").select("id, number, name, created_at, base_quote_id, requests(clients(name, email, address, vat_number))").eq("id", projectId).maybeSingle(),
-    statementId ? supabase.from("progress_statements").select("id, number, kind, period").eq("id", statementId).maybeSingle() : Promise.resolve({ data: null }),
+    statementId ? supabase.from("progress_statements").select("id, number, kind, period, public_token").eq("id", statementId).maybeSingle() : Promise.resolve({ data: null }),
   ]);
   if (!project) return empty;
   const { data: base } = project.base_quote_id
     ? await supabase.from("quotes").select("number, created_at").eq("id", project.base_quote_id).maybeSingle()
     : { data: null };
-  const statement = st as { id: string; number: number; kind: StatementKind; period: string } | null;
+  const statement = st as { id: string; number: number; kind: StatementKind; period: string; public_token: string } | null;
   return {
     client: one(one(project.requests as One<{ clients: One<NonNullable<DocClient>> }>)?.clients) ?? null,
     baseQuoteNumber: base ? quoteNumber(base.number, base.created_at) : null,
     project: { id: project.id, label: projectNumber(project.number, project.created_at), name: project.name },
-    statement: statement ? { id: statement.id, label: `vorderingsstaat ${statement.number} (${KIND_LABEL[statement.kind].toLowerCase()}, ${periodLabel(statement.period)})` } : null,
+    statement: statement ? { id: statement.id, token: statement.public_token, number: statement.number, period: statement.period, label: `vorderingsstaat ${statement.number} (${KIND_LABEL[statement.kind].toLowerCase()}, ${periodLabel(statement.period)})` } : null,
   };
 }

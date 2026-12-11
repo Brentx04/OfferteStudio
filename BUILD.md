@@ -22,7 +22,7 @@ Source: `Buildplan/Briefing_Offertestudio_Brent_04122026.pdf` (4 Dec 2026), exte
 | Framework | Next.js (App Router, TypeScript) |
 | Design system | UIARC.dev (Arc UI), free MIT items only. Installed with the shadcn CLI into `src/components/arc/` |
 | Database, auth, storage | Supabase (free account first, paid FYI environment later) |
-| Email | Resend |
+| Email | SMTP through nodemailer (for example Gmail with an app password) when configured, else Resend |
 | PDF | Browser print of the same A4 HTML renderer used on screen (decided, see section 7). No PDF library. |
 | Theming | Light and dark mode, accent colour as a design token |
 
@@ -99,13 +99,13 @@ Behaviour:
 2. Quote builder: add components from the inventory (their atoms are expanded as sub-lines), set quantities, VAT rate, validity, intro text.
 3. Document editor: quote layout is editable and follows the client house style (logo, accent colour, address, VAT number from `company_settings`).
 4. Preview as PDF.
-5. Send: Resend email with a button to the browser link (`/q/[token]`).
+5. Send: e-mail with a button to the browser link (`/q/[token]`). The builder has three tabs: Calculatie, Document and Versturen.
 
 ### Client side: `/q/[token]`
 - **Left:** PDF view with vertically scrolling pages.
 - **Right:** floating block with company name, price excl. VAT, VAT percentage, price incl. VAT.
 - Three actions:
-  1. **Approve:** server creates an invoice for 10% of the (rounded) total and emails it (via Resend, for now). The pipeline moves to *Goedgekeurd*. The quote is also put in a project (section 5c).
+  1. **Approve:** server creates an invoice for 10% of the (rounded) total and emails it. The pipeline moves to *Goedgekeurd*. The quote is also put in a project (section 5c).
   2. **I have a question:** modal with text field and send button. Lands in the admin inbox in the app (`messages` + notification).
   3. **Reject:** optional reason. Then either *confirm* (moves to *Afgekeurd*) or *request an adjusted quote*. The request sends the client a confirmation email, creates an admin notification ("contact the client"), and moves the card to *Te contacteren*.
 - Page must be idempotent: approving twice does not create two invoices.
@@ -125,8 +125,14 @@ All of this is built as a prototype on test data (see the note at the top). The 
   - **Pro memorie (PM)** = meetcode or unit `P.M.`, or a quantity of "-". These lines carry no quantity and no price.
   - **Titles** = rows without a quantity. **Totals at the bottom** (titles after the last real line) are dropped.
   - **Hierarchy** comes from the mapped level column (layout A) or else from the depth of the post number ("71.11.100." is depth 3). A row without its own number sits one level below the post it inherits from.
-- Verified by `node scripts/check-meetstaat.mjs`: it runs the suggested mapping on both demo sheets and compares them with the expected CSVs. Result: **71 of 71** lines match for layout A (`DEMO_MS_Elektriciteit_Residentie_Wilgenhof_layoutA.xlsx`) and **86 of 86** for layout B (`DEMO_MS_Elektriciteit_Kantoorgebouw_Demohof_layoutB.xlsx`).
-- **Quote versions:** every import creates a **new quote version** (`quotes.version` + 1, `previous_version_id` points to the latest earlier quote of the request). Margins are copied from the company defaults. The request moves to *Offerte op te maken* only if it was still in one of the first three columns. Lines that already carry a unit price in the sheet become `vrije_prijs`, the rest `open`.
+- Verified by `node scripts/check-meetstaat.mjs`: it runs the suggested mapping on both demo sheets and compares them with the expected CSVs. `node scripts/check-pricing.mjs` checks 21 pricing rules the same way. Result: **71 of 71** lines match for layout A (`DEMO_MS_Elektriciteit_Residentie_Wilgenhof_layoutA.xlsx`) and **86 of 86** for layout B (`DEMO_MS_Elektriciteit_Kantoorgebouw_Demohof_layoutB.xlsx`).
+- **Quote versions:** see "Quote versions" below. Every import creates a **new quote version** (`quotes.version` + 1, `previous_version_id` points to the latest earlier quote of the request). Margins are copied from the company defaults. The request moves to *Offerte op te maken* only if it was still in one of the first three columns. Lines that already carry a unit price in the sheet become `vrije_prijs`, the rest `open`.
+
+### Quote versions
+
+- A new import creates a new version. Besides that, "Nieuwe versie maken" on a quote that is sent, has a revision request or was rejected (`createNewVersion`, `version-actions.ts`) copies the quote, its lines and its margins into a new draft with the next version number and `previous_version_id`, and recalculates it with the **current catalogue**. The old version stays untouched.
+- The quote page lists the versions, and an older version shows "Vervangen door versie N". On `/aanvragen/[id]` older versions are shown dimmed.
+- The client page `/q/[token]` of an old version shows a notice and **hides its actions** as soon as a newer version has been sent (a draft does not count).
 
 ### Line types and status
 
@@ -177,13 +183,13 @@ All of this is built as a prototype on test data (see the note at the top). The 
 - **One open statement per kind:** a new statement can only be created when the previous one of that kind is approved (no concept or submitted one left).
 - Flow: concept, ingediend, then goedgekeurd or afgekeurd. A rejected or submitted statement can be reopened as concept. Only a concept can be deleted.
 - **Approval has two methods, both built, because the real method is still to be confirmed:**
-  1. **Browser link** `/v/[token]` (public, 64-hex token, server actions with the service-role client): the client approves or rejects (a note is required for a rejection). A notification lands in the inbox. The link is copied by the admin; no e-mail is sent for statements.
+  1. **Browser link** `/v/[token]` (public, 64-hex token, server actions with the service-role client): the client approves or rejects (a note is required for a rejection). A notification lands in the inbox. The link is copied by the admin; the statement itself is not e-mailed. The admin gets an in-app notification on approval or rejection.
   2. **Upload** of the approved, signed statement as a dossier document (`approveByUpload`): the statement becomes approved with method `upload`.
 - A statement can be printed as A4 on `/projecten/[id]/vorderingsstaten/[sid]/afdruk` (browser print, landscape, with a signature block).
-- **Invoice only from an approved statement** (`createInvoiceFromStatement`): kind `vordering`, one invoice per statement (unique), one `invoice_lines` row per line with a current quantity above zero, VAT rate of the base quote. A statement invoice has no public client page and is not e-mailed: the admin downloads the invoice PDF and the statement as attachment (`/facturen/[id]` has "Vorderingsstaat als bijlage (PDF)"), sends them by hand and then marks the invoice as sent.
+- **Invoice only from an approved statement** (`createInvoiceFromStatement`): kind `vordering`, one invoice per statement (unique), one `invoice_lines` row per line with a current quantity above zero, VAT rate of the base quote. A statement invoice is sent to the client like the advance invoice ("Versturen" on `/facturen/[id]`, mail with a button): the client page is `/v/[token]/factuur` (token of the statement), and the printable statement, which is the PDF attachment, is a link on that page (`/v/[token]/afdruk`, "Vorderingsstaat bekijken (PDF)"). The admin can still print both from `/facturen/[id]` and mark the invoice as sent by hand.
 - The **10% advance flow stays as it was** (section 5), calculated on the **rounded** total of the quote. It is **not deducted** from statement invoices: that is an open question.
 
-## 6. Email (Resend)
+## 6. Email (SMTP or Resend)
 
 Templates, in the house style:
 - Quote sent (button to browser link)
@@ -192,13 +198,16 @@ Templates, in the house style:
 - Optional: admin notification mail for questions and requests
 
 Implementation (`src/lib/email.ts`, `src/lib/invoice-email.ts`):
-- Every send goes through `sendEmail()`. Without `RESEND_API_KEY` nothing is sent (a warning is logged) and the app shows the client link so the admin can share it by hand.
-- Sender: `EMAIL_FROM`, with the display name taken from `company_settings.name`.
-- Idempotency keys passed to Resend: `quote-sent/{quoteId}`, `invoice/{invoiceId}`, `invoice-resend/{invoiceId}/{timestamp}` (the admin can deliberately resend an invoice, so that key is unique per attempt) and `revision-confirmation/{quoteId}`.
-- There is no admin notification mail yet. Admin notifications are in-app only (`/inbox`).
+- Every send goes through `sendEmail()` in `src/lib/email.ts`. **SMTP via nodemailer wins over Resend** when `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` are all set (Gmail: `smtp.gmail.com`, port 465 with TLS, a 16-character app password; `SMTP_PORT` defaults to 465, other ports use STARTTLS). Otherwise Resend is used when `RESEND_API_KEY` is set. With neither, nothing is sent (a warning is logged) and the app shows the client link so the admin can share it by hand.
+- Sender with SMTP: `company_settings.name <SMTP_USER>`, or `SMTP_FROM` when set (Gmail only sends from the account itself or a verified alias). `EMAIL_FROM` applies to Resend only, with the display name taken from `company_settings.name` as fallback.
+- SMTP has no idempotency of its own: the idempotency key is remembered in memory, so a double click or retry within the same server process sends nothing twice (it resets on restart). Resend gets the key as its own idempotency key.
+- House style: one shared layout, `buildEmail()` in `src/lib/email.ts` (table based, inline styles, 600 px). Parts: preheader, kicker, title, highlight number, facts, quote, button, fallback link and a plain-text version generated from the same content.
+- Mails: quote sent, advance invoice, statement invoice, revision confirmation to the client, and admin notifications.
+- Idempotency keys: `quote-sent/{quoteId}`, `invoice/{invoiceId}`, `invoice-resend/{invoiceId}/{timestamp}` (the admin can deliberately resend an invoice, so that key is unique per attempt) and `revision-confirmation/{quoteId}`.
+- **Admin notifications** (`src/lib/notify.ts`, `notifyAdmin()`): always an in-app notification (`/inbox`); a mail only when `ADMIN_NOTIFY_EMAIL` is set, and only to that address. The company address in `company_settings` is never used (it is a real company, test data must not reach it). Used for client questions, quote decisions, revision requests and progress statement approvals and rejections (`/v/[token]`, with the client's remark).
 
 Setup order:
-1. Develop with Resend's test sender / a test inbox, using the approach from the PXL OpenStage project.
+1. Develop with Gmail SMTP and an app password, or with Resend's test sender / a test inbox, using the approach from the PXL OpenStage project.
 2. After 9 Dec: add the FYI domain and its DNS records (SPF, DKIM, return path) and verify.
 3. After the call with Dries: move to the paid FYI environment.
 
@@ -259,16 +268,19 @@ src/app
   /q/[token]                       public client quote page
   /q/[token]/factuur               public client invoice page
   /v/[token]                       public client progress statement page (approve or reject)
+  /v/[token]/factuur               public client statement invoice page
+  /v/[token]/afdruk                printable statement (the PDF attachment, as a link)
   /login                           admin login
 src/lib
   /supabase                        clients (server, browser, admin)
+  notify.ts, format.ts             admin notifications, one date format
   company.ts, document.ts, money.ts, pipeline.ts, quote-data.ts, invoice-data.ts
   pricing.ts, progress.ts, work-types.ts   margins and rounding, statement maths, type of work
   /calc/server.ts                  catalogue loading, line pricing, recalculation of draft quotes
   /meetstaat                       parse.ts (parser, mapping suggestion), read-xlsx.ts
   /suppliers                       adapter interface, import adapter, Cebeo adapter, price list parser
   search.ts, inbox.ts              client-side search, inbox grouping
-  email.ts, invoice-email.ts       Resend wrapper and e-mail templates
+  email.ts, invoice-email.ts       SMTP/Resend sender, house-style layout, e-mail templates
 src/components
   /arc                             installed Arc UI items
   /document/quote-document.tsx     shared quote and invoice renderer
@@ -281,6 +293,7 @@ supabase
   seed-calculatie.mjs              optional demo catalogue: DEMO- supplier articles, components, nesting
 scripts
   check-meetstaat.mjs              checks the meetstaat parser against the expected CSVs
+  check-pricing.mjs                checks 21 pricing rules (cost, margins, rounding) with hand-computed cases
 ```
 
 There are no `/api` route handlers. Everything the proposal listed under `/api` (send quote, approve, question, reject, revision) is a server action (`send-actions.ts` and `actions.ts` next to the pages). The public pages (`/q/[token]`, `/v/[token]`) use the service-role client inside those actions after validating the token; the browser never touches the tables. `src/proxy.ts` makes `/login`, `/q/` and `/v/` public and returns a real 404 for a malformed client link (a token that is not 64 lowercase hex, or `/v/[token]/factuur`), so no database call is needed for it.
@@ -334,8 +347,8 @@ Open questions from the uitbreiding:
 
 - **Peppol** e-invoicing later; the invoices are plain PDF documents for now.
 - **AI reading of the lastenboek** (the specification document) later; for now it is only stored in the dossier.
-- Cebeo: check `buildPriceRequestXml()` and `parsePriceResponseXml()` against the schema as soon as the key arrives, and add the `CEBEO_*` variables to `.env.example`.
-- Statement invoices are not e-mailed and have no client page; the admin sends them by hand.
+- Cebeo: check `buildPriceRequestXml()` and `parsePriceResponseXml()` against the schema as soon as the key arrives.
+- SMTP idempotency is per server process only; a shared store would be needed for several instances.
 - IBAN field in `company_settings` (schema change). Until then the admin puts the IBAN in the invoice payment terms.
 - Storage bucket for the logo instead of a data URL in `logo_url` (schema change).
 - Transactional RPC for editing components, replacing the compensation in code (migration).

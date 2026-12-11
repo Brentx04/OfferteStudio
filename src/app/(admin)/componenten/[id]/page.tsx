@@ -52,9 +52,9 @@ export default async function ComponentPage({ params }: { params: Promise<{ id: 
         category: a.category,
         name: a.name,
         sku: a.sku ?? "",
-        quantity: String(Number(a.quantity)),
+        quantity: String(Number(a.quantity)).replace(".", ","),
         unit: a.unit,
-        price: art || Number(a.unit_price) === 0 ? "" : String(Number(a.unit_price)),
+        price: art || Number(a.unit_price) === 0 ? "" : String(Number(a.unit_price)).replace(".", ","),
         manufacturer: a.manufacturer ?? "",
         article: art
           ? { id: art.id, supplierId: art.supplier_id, supplierName: first(art.suppliers)?.name ?? "", articleNumber: art.article_number, price: Number(art.price), priceDate: art.price_date }
@@ -62,7 +62,7 @@ export default async function ComponentPage({ params }: { params: Promise<{ id: 
       };
     });
 
-  const children = (catalog.components.get(id)?.children ?? []).map((c) => ({ childId: c.id, quantity: String(c.quantity) }));
+  const children = (catalog.components.get(id)?.children ?? []).map((c) => ({ childId: c.id, quantity: String(c.quantity).replace(".", ",") }));
   const childIds = new Set<string>();
   for (const comp of catalog.components.values()) for (const ch of comp.children) childIds.add(ch.id);
 

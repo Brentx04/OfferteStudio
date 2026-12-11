@@ -105,7 +105,7 @@ export function Documents({ requestId, docs }: { requestId: string; docs: Dossie
           {docs.map((d) => (
             <li key={d.id} className={styles.docRow}>
               <div className={styles.docMain}>
-                <span className={ui.rowTitle}>{d.file_name}</span>
+                <span className={`${ui.rowTitle} ${styles.docName}`} title={d.file_name}>{d.file_name}</span>
                 <span className={ui.rowMeta}>
                   {d.size_bytes != null ? `${formatFileSize(d.size_bytes)} · ` : ""}{d.date}
                 </span>

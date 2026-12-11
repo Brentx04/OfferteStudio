@@ -12,6 +12,7 @@ import { Select } from "@/components/arc/select/select";
 import { ListToolbar } from "@/components/ui/list-toolbar";
 import { QuoteStatusBadge } from "@/components/ui/status-badge";
 import { eur } from "@/lib/money";
+import { formatDate } from "@/lib/format";
 import { matchesQuery } from "@/lib/search";
 import s from "./quotes.module.css";
 
@@ -47,9 +48,6 @@ const STATUS_OPTIONS: { value: Status; label: string }[] = [
   { value: "revision_requested", label: "Aangepaste offerte gevraagd" },
 ];
 
-// Fixed zone so server and client print the same day.
-const dateFmt = new Intl.DateTimeFormat("nl-BE", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/Brussels" });
-const day = (iso: string | null) => (iso ? dateFmt.format(new Date(iso)) : "–");
 
 function parse(params: URLSearchParams): Filters {
   const status = params.get("status") as Status;
@@ -133,13 +131,12 @@ export function QuoteList({ rows }: { rows: QuoteRow[] }) {
               <tr>
                 <th scope="col">Nummer</th>
                 <th scope="col">Klant</th>
-                <th scope="col">Titel</th>
+                <th scope="col" className={s.titleCol}>Titel</th>
                 <th scope="col">Project</th>
                 <th scope="col">Soort</th>
                 <th scope="col" className={s.num}>Bedrag excl. btw</th>
                 <th scope="col">Status</th>
                 <th scope="col">Datum</th>
-                <th scope="col">Verzonden</th>
                 <th scope="col">Medewerker</th>
               </tr>
             </thead>
@@ -151,14 +148,18 @@ export function QuoteList({ rows }: { rows: QuoteRow[] }) {
                     {r.version > 1 && <span className={s.version}>{` v${r.version}`}</span>}
                   </td>
                   <td data-label="Klant">{r.client || "–"}</td>
-                  <td data-label="Titel" className={s.clip}>{r.title || "–"}</td>
+                  <td data-label="Titel" className={`${s.clip} ${s.titleCol}`}>{r.title || "–"}</td>
                   <td data-label="Project" className={s.nowrap}>{r.project || "–"}</td>
                   <td data-label="Soort">{r.kind === "meerwerk" ? "Meerwerk" : "Basis"}</td>
                   <td data-label="Bedrag excl. btw" className={s.num}>{eur.format(r.amountExcl)}</td>
-                  <td data-label="Status"><QuoteStatusBadge status={r.status} size="sm" /></td>
-                  <td data-label="Datum" className={s.nowrap}>{day(r.createdAt)}</td>
-                  <td data-label="Verzonden" className={s.nowrap}>{day(r.sentAt)}</td>
-                  <td data-label="Medewerker" className={`${s.muted} ${s.clip}`}>{r.employee || "–"}</td>
+                  <td data-label="Status">
+                    <span className={s.statusCell}>
+                      <QuoteStatusBadge status={r.status} size="sm" />
+                      {r.sentAt && <span className={s.sub}>{`Verzonden ${formatDate(r.sentAt)}`}</span>}
+                    </span>
+                  </td>
+                  <td data-label="Datum" className={s.nowrap}>{formatDate(r.createdAt)}</td>
+                  <td data-label="Medewerker" className={`${s.muted} ${s.nowrap}`} title={r.employee || undefined}>{r.employee ? r.employee.split("@")[0] : "–"}</td>
                 </tr>
               ))}
             </tbody>

@@ -7,6 +7,7 @@ import { loadInvoiceDocument } from "@/lib/invoice-data";
 import { invoiceEmail } from "@/lib/invoice-email";
 import { quoteExclBasis, quoteNumber, round2 } from "@/lib/money";
 import { linkQuoteToProject } from "@/lib/progress";
+import { notifyAdmin } from "@/lib/notify";
 
 export type ClientActionResult = { ok?: true; error?: string };
 
@@ -69,11 +70,12 @@ export async function approveQuote(token: string): Promise<ClientActionResult> {
   // The advance belongs to the project too (also when the invoice already existed).
   if (linked.projectId) await supabase.from("invoices").update({ project_id: linked.projectId }).eq("quote_id", quote.id);
 
-  await supabase.from("notifications").insert({
+  await notifyAdmin(supabase, {
     type: "quote_approved",
     title: `Offerte ${quoteNumber(quote.number, quote.created_at)} is goedgekeurd`,
-    request_id: quote.request_id,
-    quote_id: quote.id,
+    requestId: quote.request_id,
+    quoteId: quote.id,
+    requestTitle: clientOf(quote)?.title,
   });
 
   const info = clientOf(quote);
@@ -118,11 +120,13 @@ export async function askQuestion(token: string, body: string): Promise<ClientAc
 
   const { error } = await supabase.from("messages").insert({ quote_id: quote.id, type: "question", body: text });
   if (error) return { error: "Je vraag kon niet verstuurd worden." };
-  await supabase.from("notifications").insert({
+  await notifyAdmin(supabase, {
     type: "question",
     title: `Nieuwe vraag over ${quoteNumber(quote.number, quote.created_at)}`,
-    request_id: quote.request_id,
-    quote_id: quote.id,
+    body: text,
+    requestId: quote.request_id,
+    quoteId: quote.id,
+    requestTitle: clientOf(quote)?.title,
   });
   return { ok: true };
 }
@@ -151,11 +155,13 @@ export async function rejectQuote(token: string, reason: string, mode: "confirm"
       body: text || null,
     });
   }
-  await supabase.from("notifications").insert({
+  await notifyAdmin(supabase, {
     type: revision ? "revision_request" : "quote_rejected",
     title: revision ? `Aangepaste offerte gevraagd voor ${nr}: klant contacteren` : `Offerte ${nr} is geweigerd`,
-    request_id: quote.request_id,
-    quote_id: quote.id,
+    body: text,
+    requestId: quote.request_id,
+    quoteId: quote.id,
+    requestTitle: clientOf(quote)?.title,
   });
 
   const info = clientOf(quote);

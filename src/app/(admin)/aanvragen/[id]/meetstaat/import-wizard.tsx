@@ -1,5 +1,6 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { Badge } from "@/components/arc/badge/badge";
 import { Button } from "@/components/arc/button/button";
@@ -7,7 +8,7 @@ import { Checkbox } from "@/components/arc/checkbox/checkbox";
 import { FileDropzone } from "@/components/arc/file-dropzone/file-dropzone";
 import { Input } from "@/components/arc/input/input";
 import { Select } from "@/components/arc/select/select";
-import { Stepper } from "@/components/arc/stepper/stepper";
+import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
 import ui from "@/components/ui/ui.module.css";
 import { eur } from "@/lib/money";
 import { colLetter, parseMeetstaat, type Grid, type MeetstaatMapping } from "@/lib/meetstaat/parse";
@@ -22,7 +23,7 @@ const NONE = "__none";
 const PREVIEW_ROWS = 40;
 const STEPS = [
   { id: "file", label: "Bestand" },
-  { id: "map", label: "Kolommen en controle" },
+  { id: "map", label: "Controle" },
 ];
 const KIND_LABEL = { titel: "Titel", tekst: "Pro memorie", post: "Lijn" } as const;
 const num = new Intl.NumberFormat("nl-BE", { maximumFractionDigits: 3 });
@@ -41,6 +42,7 @@ export function ImportWizard({ requestId, docs: initialDocs }: { requestId: stri
   const [docs, setDocs] = useState(initialDocs);
   const [docId, setDocId] = useState(initialDocs[0]?.id ?? "");
   const [step, setStep] = useState(0);
+  const [source, setSource] = useState<"bestaand" | "nieuw">(initialDocs.length > 0 ? "bestaand" : "nieuw");
   const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const [loadedDoc, setLoadedDoc] = useState("");
@@ -128,15 +130,40 @@ export function ImportWizard({ requestId, docs: initialDocs }: { requestId: stri
 
   return (
     <div className={styles.wizard}>
-      <Stepper steps={STEPS} current={step} label="Stappen van de import" onStepSelect={(i) => setStep(i)} />
+      <ol className={styles.steps} aria-label="Stappen van de import">
+        {STEPS.map((st, i) => (
+          <li key={st.id} className={styles.stepItem} data-state={i < step ? "done" : i === step ? "current" : "todo"} aria-current={i === step ? "step" : undefined}>
+            {i < step ? (
+              <button type="button" className={styles.stepBtn} onClick={() => setStep(i)}>
+                <span className={styles.stepDot} aria-hidden="true"><Check size={14} strokeWidth={2} /></span>
+                <span className={styles.stepLabel}>{st.label}</span>
+              </button>
+            ) : (
+              <span className={styles.stepBtn}>
+                <span className={styles.stepDot} aria-hidden="true">{i + 1}</span>
+                <span className={styles.stepLabel}>{st.label}</span>
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
 
       {step === 0 && (
-        <div className={ui.formStack}>
-          {docs.length > 0 && (
-            <div className={ui.card}>
-              <div className={ui.formStack}>
+        <div className={ui.card}>
+          <div className={ui.formStack}>
+            {docs.length > 0 && (
+              <SegmentedControl
+                label="Bron van de meetstaat"
+                fullWidth
+                options={[{ value: "bestaand", label: "Bestaand bestand" }, { value: "nieuw", label: "Nieuw bestand" }]}
+                value={source}
+                onValueChange={(v) => setSource(v as "bestaand" | "nieuw")}
+              />
+            )}
+            {source === "bestaand" && docs.length > 0 ? (
+              <>
                 <Select
-                  label="Bestaande meetstaat van deze aanvraag"
+                  label="Meetstaat van deze aanvraag"
                   options={docs.map((d) => ({ value: d.id, label: d.file_name }))}
                   value={docId}
                   onValueChange={setDocId}
@@ -144,34 +171,33 @@ export function ImportWizard({ requestId, docs: initialDocs }: { requestId: stri
                 <div className={ui.formActions}>
                   <Button type="button" loading={reading} disabled={!docId} onClick={() => load(docId)}>Dit bestand lezen</Button>
                 </div>
-              </div>
-            </div>
-          )}
-          <div className={ui.card}>
-            <FileDropzone
-              label={docs.length > 0 ? "Of upload een nieuwe meetstaat" : "Upload een meetstaat"}
-              description="Sleep een Excelbestand hierheen of kies er een op je apparaat. Het komt ook in de documenten van de aanvraag."
-              note="Alleen .xlsx, maximaal 50 MB."
-              dropLabel="Laat los om te uploaden"
-              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              multiple={false}
-              maxFiles={1}
-              maxSize={MAX_DOSSIER_BYTES}
-              messages={{ ...DROPZONE_MESSAGES, notAccepted: (n) => `${n} is geen Excelbestand (.xlsx).`, tooMany: () => "Kies één bestand." }}
-              onUpload={async (item, { onProgress }) => {
-                if (!item.file) throw new Error("Bestand niet gevonden.");
-                onProgress(10);
-                const r = await uploadDossierFile(requestId, item.file, "meetstaat");
-                const newId = r.id;
-                if (r.error || !newId) throw new Error(r.error ?? "Uploaden is mislukt.");
-                onProgress(100);
-                setDocs((d) => [{ id: newId, file_name: item.name }, ...d]);
-                setDocId(newId);
-                await load(newId);
-              }}
-            />
+              </>
+            ) : (
+              <FileDropzone
+                label="Upload een meetstaat"
+                description="Sleep een Excelbestand hierheen of kies er een op je apparaat. Het komt ook in de documenten van de aanvraag."
+                note="Alleen .xlsx, maximaal 50 MB."
+                dropLabel="Laat los om te uploaden"
+                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                multiple={false}
+                maxFiles={1}
+                maxSize={MAX_DOSSIER_BYTES}
+                messages={{ ...DROPZONE_MESSAGES, notAccepted: (n) => `${n} is geen Excelbestand (.xlsx).`, tooMany: () => "Kies één bestand." }}
+                onUpload={async (item, { onProgress }) => {
+                  if (!item.file) throw new Error("Bestand niet gevonden.");
+                  onProgress(10);
+                  const r = await uploadDossierFile(requestId, item.file, "meetstaat");
+                  const newId = r.id;
+                  if (r.error || !newId) throw new Error(r.error ?? "Uploaden is mislukt.");
+                  onProgress(100);
+                  setDocs((d) => [{ id: newId, file_name: item.name }, ...d]);
+                  setDocId(newId);
+                  await load(newId);
+                }}
+              />
+            )}
+            {error && <p role="alert" className={ui.error}>{error}</p>}
           </div>
-          {error && <p role="alert" className={ui.error}>{error}</p>}
         </div>
       )}
 

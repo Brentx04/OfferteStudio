@@ -38,7 +38,7 @@ export function WorkTypesEditor({ id, initial }: { id: string; initial: string[]
 
   return (
     <fieldset className={styles.types}>
-      <legend className={styles.typesLegend}>Soort werk</legend>
+      <legend className={styles.srOnly}>Soort werk</legend>
       <div className={styles.typesGrid}>
         {WORK_TYPES.map((t) => (
           <Checkbox key={t.value} label={t.label} checked={types.includes(t.value)} onCheckedChange={(v) => toggle(t.value, v === true)} />

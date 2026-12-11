@@ -47,6 +47,7 @@ export function StatementEditor({ statement, lines }: { statement: EditorStateme
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [pending, start] = useTransition();
 
   const editable = statement.status === "concept";
@@ -239,7 +240,13 @@ export function StatementEditor({ statement, lines }: { statement: EditorStateme
         {error && <p role="alert" className={ui.error}>{error}</p>}
       </div>
 
+      <div className={styles.toggleRow}>
+        <Button variant="ghost" size="sm" aria-pressed={showAll} onClick={() => setShowAll((v) => !v)}>
+          {showAll ? "Minder kolommen tonen" : "Alle kolommen tonen"}
+        </Button>
+      </div>
       <StatementTable
+        showAll={showAll}
         lines={lines}
         texts={editable ? texts : undefined}
         onText={editable ? (id, text) => { setTexts((t) => ({ ...t, [id]: text })); setError(undefined); setSaved(false); } : undefined}

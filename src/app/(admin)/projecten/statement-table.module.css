@@ -6,7 +6,7 @@
 .table tbody th { font-weight: 400; text-align: left; }
 .num { text-align: right; white-space: nowrap; }
 .table th:last-child, .table td:last-child { padding-right: var(--space-6); }
-.desc { min-width: 14rem; max-width: 360px; position: sticky; left: 0; background: var(--surface); }
+.desc { min-width: 14rem; width: 40%; position: sticky; left: 0; background: var(--surface); }
 .table thead th.desc { background: var(--surface-muted); }
 .descText { display: flex; gap: var(--space-3); overflow-wrap: anywhere; white-space: normal; }
 .code { color: var(--text-secondary); flex: none; }
@@ -16,10 +16,33 @@
 .input[aria-invalid="true"] { border-color: var(--danger); }
 .table tfoot th, .table tfoot td { font-weight: 500; background: var(--surface-muted); border-bottom: 0; border-top: 1px solid var(--border); }
 
-@media (max-width: 600px) {
-  .desc { min-width: 14rem; max-width: 16rem; }
+/* Wide screens: the two secondary totals are folded away until asked for. */
+.compact .extra { display: none; }
+
+/* Under 768px every line becomes a stacked card with labelled values. */
+@media (max-width: 767px) {
+  .scroll { overflow: visible; background: none; border: 0; border-radius: 0; }
+  .table { min-width: 0; display: block; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table tbody, .table tfoot, .table tr, .table th, .table td { display: block; }
+  .table tbody tr, .table tfoot tr { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-surface); padding: var(--space-4); margin-bottom: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+  .table th, .table td { padding: 0; border: 0; }
+  .desc { position: static; min-width: 0; width: auto; max-width: none; background: none; padding-bottom: var(--space-2); border-bottom: 1px solid var(--border-subtle); }
+  .table td[data-label] { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-4); text-align: right; }
+  .table td[data-label]::before { content: attr(data-label); color: var(--text-secondary); text-align: left; }
+  .secondary, .spacer { display: none !important; }
+  .compact .extra { display: flex; }
+  .current { flex-direction: column; align-items: stretch !important; gap: var(--space-1); text-align: left !important; }
+  .current .input { width: 100%; text-align: left; padding: var(--space-3); font-size: var(--text-base); }
+  .over td, .over th { background: none; }
+  .over { border-color: var(--warning) !important; }
+  .table tfoot tr { background: var(--surface-muted); }
+  .table tfoot th, .table tfoot td { background: none; border: 0; }
+  .totalHead { border-bottom: 1px solid var(--border-subtle); padding-bottom: var(--space-2); }
 }
+
 @media print {
+  .compact .extra { display: table-cell; }
   .scroll { overflow: visible; border: 0; border-radius: 0; }
   .table { min-width: 0; font-size: 8pt; }
   .table th, .table td { padding: 1.2mm 1.6mm; }

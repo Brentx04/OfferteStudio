@@ -13,11 +13,11 @@ import { Select } from "@/components/arc/select/select";
 import { Section } from "@/components/ui/section";
 import ui from "@/components/ui/ui.module.css";
 import { eur } from "@/lib/money";
+import { formatDate } from "@/lib/format";
 import {
   CATEGORIES,
   CATEGORY_LABEL,
   addCost,
-  atomUnitCost,
   componentCost,
   costTotal,
   salePrice,
@@ -71,7 +71,6 @@ const qtyFmt = new Intl.NumberFormat("nl-BE", { maximumFractionDigits: 3 });
 let nextKey = 1;
 const num = (s: string) => Number(s.trim().replace(",", "."));
 const numOr0 = (s: string) => (s.trim() === "" || !Number.isFinite(num(s)) ? 0 : num(s));
-const dateNl = (iso: string) => iso.split("-").reverse().join("/");
 
 export function ComponentEditor({ componentId, initial, atoms: initialAtoms, subcomponents: initialChildren, options, isChild, laborRate, margins }: Props) {
   const router = useRouter();
@@ -192,31 +191,30 @@ export function ComponentEditor({ componentId, initial, atoms: initialAtoms, sub
   return (
     <div className={styles.editor}>
       <section className={styles.summary} aria-label="Prijsopbouw">
-        <dl className={styles.summaryGrid}>
-          {CATEGORIES.map((c) => (
-            <div key={c} className={styles.summaryItem}>
-              <dt>
-                {CATEGORY_LABEL[c]}
-                <span className={styles.sub}>marge {qtyFmt.format(margins[c])}%</span>
-              </dt>
-              <dd>{eur.format(cost[c])}</dd>
+        <div className={styles.summaryTop}>
+          <p className={styles.breakdown}>
+            {CATEGORIES.filter((c) => cost[c] > 0).map((c, i) => (
+              <span key={c}>
+                {i > 0 && " · "}
+                {CATEGORY_LABEL[c]} {eur.format(cost[c])}
+                {c === "arbeid" && cost.hours > 0 ? ` (${qtyFmt.format(cost.hours)} u)` : ""}
+              </span>
+            ))}
+            {costTotal(cost) === 0 && "Nog geen kostprijs"}
+          </p>
+          <dl className={styles.summaryTotals}>
+            <div className={styles.summaryItem}>
+              <dt>Kostprijs</dt>
+              <dd>{eur.format(costTotal(cost))}</dd>
             </div>
-          ))}
-          <div className={styles.summaryItem}>
-            <dt>Arbeidsuren</dt>
-            <dd>{qtyFmt.format(cost.hours)} u</dd>
-          </div>
-          <div className={`${styles.summaryItem} ${styles.summaryStrong}`}>
-            <dt>Kostprijs</dt>
-            <dd>{eur.format(costTotal(cost))}</dd>
-          </div>
-          <div className={`${styles.summaryItem} ${styles.summaryStrong}`}>
-            <dt>Verkoopprijs</dt>
-            <dd>{eur.format(sale)}</dd>
-          </div>
-        </dl>
+            <div className={styles.summaryItem}>
+              <dt>Verkoopprijs</dt>
+              <dd>{eur.format(sale)}</dd>
+            </div>
+          </dl>
+        </div>
         <p className={`${ui.muted} ${ui.small} ${styles.atomsHint}`}>
-          Per stuk, met de standaardmarges uit de instellingen. Arbeid zonder eigen prijs rekent met het uurtarief van {eur.format(laborRate)}.
+          Per stuk, met de standaardmarges uit de instellingen ({CATEGORIES.map((c) => `${CATEGORY_LABEL[c].toLowerCase()} ${qtyFmt.format(margins[c])}%`).join(", ")}). Arbeid zonder eigen prijs rekent met het uurtarief van {eur.format(laborRate)}.
         </p>
       </section>
 
@@ -251,69 +249,65 @@ export function ComponentEditor({ componentId, initial, atoms: initialAtoms, sub
           <p className={ui.emptyText}>Nog geen atomen. Voeg een atoom of arbeid toe, of werk met subcomponenten.</p>
         ) : (
           <div className={styles.atomList}>
+            <div className={styles.atomHead} aria-hidden="true">
+              <span>Categorie</span>
+              <span>Omschrijving</span>
+              <span className={styles.num}>Hoeveelheid</span>
+              <span>Eenheid</span>
+              <span className={styles.num}>Kostprijs</span>
+              <span>Fabrikant</span>
+              <span>Artikelnr.</span>
+              <span />
+            </div>
             {atoms.map((a, i) => {
-              const unitCost = atomUnitCost(
-                { category: a.category, quantity: numOr0(a.quantity), unit_price: numOr0(a.price), supplier_price: a.article?.price ?? null },
-                laborRate,
-              );
               const isLabour = a.category === "arbeid";
               return (
-                <div key={a.key} className={styles.atomBlock}>
-                  <div className={styles.atomTop}>
-                    <Select
-                      label="Categorie"
-                      value={a.category}
-                      options={CATEGORY_OPTIONS}
-                      onValueChange={(v) => patchAtom(a.key, { category: v as Category, unit: v === "arbeid" ? "u" : a.unit === "u" ? "st" : a.unit })}
+                <div key={a.key} className={styles.atomRow}>
+                  <Select
+                    label="Categorie"
+                    value={a.category}
+                    options={CATEGORY_OPTIONS}
+                    onValueChange={(v) => patchAtom(a.key, { category: v as Category, unit: v === "arbeid" ? "u" : a.unit === "u" ? "st" : a.unit })}
+                  />
+                  <Input label={`Omschrijving atoom ${i + 1}`} value={a.name} onChange={(e) => patchAtom(a.key, { name: e.target.value })} placeholder="Dekplaatje" />
+                  <Input label={isLabour ? "Uren" : "Hoeveelheid"} inputMode="decimal" value={a.quantity} onChange={(e) => patchAtom(a.key, { quantity: e.target.value })} />
+                  <Input label="Eenheid" value={a.unit} onChange={(e) => patchAtom(a.key, { unit: e.target.value })} />
+                  {a.article ? (
+                    <div className={styles.fixedPrice}>
+                      <span className={styles.fixedLabel}>Kostprijs per {a.unit}</span>
+                      <span className={`${styles.fixedValue} ${styles.num}`}>{eur.format(a.article.price)}</span>
+                      <span className={`${styles.sub} ${styles.num}`}>Prijs van {formatDate(a.article.priceDate)}</span>
+                    </div>
+                  ) : (
+                    <Input
+                      label={`Kostprijs per ${a.unit || "eenheid"} (€)`}
+                      inputMode="decimal"
+                      value={a.price}
+                      onChange={(e) => patchAtom(a.key, { price: e.target.value })}
+                      placeholder={isLabour ? qtyFmt.format(laborRate) : "0"}
+                      description={isLabour && numOr0(a.price) === 0 ? `Uurtarief ${eur.format(laborRate)}` : undefined}
                     />
-                    <Input label={`Omschrijving atoom ${i + 1}`} value={a.name} onChange={(e) => patchAtom(a.key, { name: e.target.value })} placeholder="Dekplaatje" />
-                  </div>
-                  <div className={styles.atomNums}>
-                    <Input label={isLabour ? "Uren" : "Hoeveelheid"} inputMode="decimal" value={a.quantity} onChange={(e) => patchAtom(a.key, { quantity: e.target.value })} />
-                    <Input label="Eenheid" value={a.unit} onChange={(e) => patchAtom(a.key, { unit: e.target.value })} />
-                    {a.article ? (
-                      <div className={styles.fixedPrice}>
-                        <span className={styles.fixedLabel}>Kostprijs per {a.unit}</span>
-                        <span className={styles.fixedValue}>{eur.format(a.article.price)}</span>
-                        <span className={styles.sub}>Prijs van {dateNl(a.article.priceDate)}</span>
-                      </div>
-                    ) : (
-                      <Input
-                        label={`Kostprijs per ${a.unit || "eenheid"} (€)`}
-                        inputMode="decimal"
-                        value={a.price}
-                        onChange={(e) => patchAtom(a.key, { price: e.target.value })}
-                        placeholder={isLabour ? qtyFmt.format(laborRate) : "0"}
-                        description={isLabour && numOr0(a.price) === 0 ? `Uurtarief ${eur.format(laborRate)}` : undefined}
-                      />
-                    )}
-                    <div className={styles.lineTotal}>
-                      <span className={styles.fixedLabel}>Kostprijs regel</span>
-                      <span className={styles.fixedValue}>{eur.format(unitCost * numOr0(a.quantity))}</span>
+                  )}
+                  <Input label="Fabrikant" value={a.manufacturer} onChange={(e) => patchAtom(a.key, { manufacturer: e.target.value })} placeholder="Optioneel" />
+                  {a.article ? (
+                    <div className={styles.linked}>
+                      <span className={styles.fixedLabel}>Leverancier en artikelnummer</span>
+                      <span className={styles.fixedValue}>{a.article.supplierName} {a.article.articleNumber}</span>
                     </div>
-                  </div>
-                  <div className={styles.atomSupplier}>
-                    <Input label="Fabrikant" value={a.manufacturer} onChange={(e) => patchAtom(a.key, { manufacturer: e.target.value })} />
+                  ) : (
+                    <Input label="Artikelnummer" value={a.sku} onChange={(e) => patchAtom(a.key, { sku: e.target.value })} placeholder="Optioneel" />
+                  )}
+                  <div className={styles.atomButtons}>
                     {a.article ? (
-                      <div className={styles.linked}>
-                        <span className={styles.fixedLabel}>Leverancier en artikelnummer</span>
-                        <span className={styles.fixedValue}>{a.article.supplierName} {a.article.articleNumber}</span>
-                      </div>
-                    ) : (
-                      <Input label="Artikelnummer" value={a.sku} onChange={(e) => patchAtom(a.key, { sku: e.target.value })} />
-                    )}
-                    <div className={styles.atomButtons}>
-                      {a.article ? (
-                        <Button type="button" variant="ghost" size="sm" onClick={() => patchAtom(a.key, { article: null })}>
-                          <Unlink size={14} strokeWidth={1.75} aria-hidden="true" /> Ontkoppelen
-                        </Button>
-                      ) : (
-                        <ArticlePicker onPick={(hit) => applyArticle(a.key, hit)} />
-                      )}
-                      <Button type="button" variant="ghost" size="sm" aria-label={`Atoom ${i + 1} verwijderen`} onClick={() => edit(() => setAtoms((l) => l.filter((x) => x.key !== a.key)))}>
-                        <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> Verwijderen
+                      <Button type="button" variant="ghost" size="sm" aria-label="Ontkoppelen van leveranciersartikel" onClick={() => patchAtom(a.key, { article: null })}>
+                        <Unlink size={14} strokeWidth={1.75} aria-hidden="true" /> <span className={styles.btnText}>Ontkoppelen</span>
                       </Button>
-                    </div>
+                    ) : (
+                      <ArticlePicker onPick={(hit) => applyArticle(a.key, hit)} />
+                    )}
+                    <Button type="button" variant="ghost" size="sm" aria-label={`Atoom ${i + 1} verwijderen`} onClick={() => edit(() => setAtoms((l) => l.filter((x) => x.key !== a.key)))}>
+                      <Trash2 size={14} strokeWidth={1.75} aria-hidden="true" /> <span className={styles.btnText}>Verwijderen</span>
+                    </Button>
                   </div>
                 </div>
               );
@@ -418,8 +412,8 @@ function ArticlePicker({ onPick }: { onPick: (hit: ArticleHit) => void }) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button type="button" variant="secondary" size="sm">
-          <Search size={14} strokeWidth={1.75} aria-hidden="true" /> Leveranciersartikel
+        <Button type="button" variant="secondary" size="sm" aria-label="Leveranciersartikel kiezen">
+          <Search size={14} strokeWidth={1.75} aria-hidden="true" /> <span className={styles.btnText}>Leveranciersartikel</span>
         </Button>
       </DialogTrigger>
       <DialogContent title="Leveranciersartikel kiezen" description="De kostprijs van het atoom volgt dan de prijs van het artikel.">
@@ -449,7 +443,7 @@ function ArticlePicker({ onPick }: { onPick: (hit: ArticleHit) => void }) {
                   </span>
                   <span className={styles.hitPrice}>
                     {eur.format(h.price)}
-                    <span className={styles.sub}>per {h.unit}, {dateNl(h.priceDate)}</span>
+                    <span className={styles.sub}>per {h.unit}, {formatDate(h.priceDate)}</span>
                   </span>
                 </button>
               ))}

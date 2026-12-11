@@ -1,17 +1,57 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Check, Copy, Eye, ExternalLink, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/arc/button/button";
 import { Input } from "@/components/arc/input/input";
 import { InlineEdit } from "@/components/arc/inline-edit/inline-edit";
 import { Select } from "@/components/arc/select/select";
+import SegmentedControl from "@/components/arc/segmented-control/segmented-control";
 import { useToastStack } from "@/components/arc/toast-stack/toast-stack";
 import ui from "@/components/ui/ui.module.css";
 import styles from "./builder.module.css";
 import { sendQuote, type SendQuoteResult } from "./send-actions";
 import { addQuoteLine, moveLine, removeLine, updateLineName, updateLineQuantity } from "./actions";
+
+export type BuilderTab = "calculatie" | "document" | "versturen";
+const TAB_EVENT = "builder-tab";
+const tabFromHash = (): BuilderTab => {
+  const h = window.location.hash.slice(1);
+  return h === "document" || h === "versturen" ? h : "calculatie";
+};
+const subscribeTab = (cb: () => void) => {
+  window.addEventListener("hashchange", cb);
+  window.addEventListener(TAB_EVENT, cb);
+  return () => {
+    window.removeEventListener("hashchange", cb);
+    window.removeEventListener(TAB_EVENT, cb);
+  };
+};
+
+/** Tabs for the builder. The active tab lives in the URL hash; all panels stay mounted so edits and filters survive a switch. */
+export function BuilderTabs({ panels }: { panels: { value: BuilderTab; label: string; content: ReactNode }[] }) {
+  const tab = useSyncExternalStore(subscribeTab, tabFromHash, () => "calculatie" as BuilderTab);
+  const active = panels.some((p) => p.value === tab) ? tab : panels[0].value;
+  return (
+    <div className={styles.panels}>
+      <SegmentedControl
+        label="Onderdeel van de offerte"
+        options={panels.map((p) => ({ value: p.value, label: p.label }))}
+        value={active}
+        onValueChange={(v) => {
+          history.replaceState(null, "", `#${v}`);
+          window.dispatchEvent(new Event(TAB_EVENT));
+        }}
+      />
+      {panels.map((p) => (
+        <div key={p.value} role="group" aria-label={p.label} hidden={p.value !== active} className={styles.panels}>
+          {p.content}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export function AddComponent({ quoteId, options }: { quoteId: string; options: { value: string; label: string }[] }) {
   const [value, setValue] = useState<string>();
