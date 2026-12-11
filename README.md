@@ -46,6 +46,7 @@ Offertestudio is a quote and invoice tool for a construction and electrical comp
    4. `20261209120000_request_work_types.sql` (type of work on a request)
    5. `20261210090000_calculatie_model.sql` (calculation model, projects, statements, invoice lines). It also creates the private storage bucket `dossiers` (50 MB per file), so you do not have to create it by hand.
    6. `20261210150000_review_fixes.sql` (one project per request, supplier article price kept on atoms)
+   7. `20261211090000_notification_body.sql` (the client's remark stored with a notification, shown in the inbox)
 
    Optional, for a full demo: `node --env-file=.env.local supabase/seed-demo.mjs` (on Windows PowerShell the same command works). It adds 19 more components, 8 clients, 13 requests spread over every pipeline column, quotes in every status, 3 invoices (created, sent, paid), questions and notifications. It only adds rows, stops if the demo data is already there, and all client addresses use `@example.com`.
 

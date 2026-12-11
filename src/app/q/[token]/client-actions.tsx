@@ -40,7 +40,8 @@ export function ClientActions({ token, status, invoiceHref }: { token: string; s
   const [busy, setBusy] = useState<"approve" | "question" | "revision" | "reject" | null>(null);
   const { toast } = useToastStack();
 
-  const open = status === "sent" && !done;
+  // A question leaves the quote open: the client can still approve or refuse afterwards.
+  const open = status === "sent" && (!done || done === "question");
   const approved = done === "approved" || status === "approved";
   const settled =
     approved ? (invoiceHref ? doneText.approved : INVOICE_PENDING) :
@@ -81,6 +82,12 @@ export function ClientActions({ token, status, invoiceHref }: { token: string; s
   return (
     <>
       <div className={styles.actions}>
+        {done === "question" && (
+          <p role="status" className={ui.success} style={{ alignItems: "flex-start" }}>
+            <Check size={16} strokeWidth={1.75} aria-hidden="true" style={{ flex: "none", marginTop: 2 }} />
+            <span>{doneText.question}</span>
+          </p>
+        )}
         <div className={styles.choices}>
           <div className={styles.choice}>
             <Button loading={busy === "approve"} disabled={pending} onClick={() => run(() => approveQuote(token), "approved", "approve")}>

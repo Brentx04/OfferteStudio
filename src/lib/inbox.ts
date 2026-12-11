@@ -20,6 +20,7 @@ export type InboxNotification = {
   id: string;
   type: string;
   title: string;
+  body?: string | null;
   read: boolean;
   created_at: string;
   request_id: string | null;
@@ -134,6 +135,9 @@ export function groupInbox(notifications: InboxNotification[], messages: InboxMe
         if (Math.abs(gap) < bestGap) { best = m; bestGap = Math.abs(gap); }
       }
       if (best) { used.add(best.id); body = cleanBody(best.body); }
+    }
+    if (body === null && n.body) {
+      body = cleanBody(n.body);
     }
 
     group.entries.push({ id: n.id, kind: n.type, title: n.title, body, at: n.created_at, read: n.read, quoteId: n.quote_id });

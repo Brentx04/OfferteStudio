@@ -472,10 +472,10 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
 
   /* ---------------------------------------------- Messages ---------------------------------------------- */
 
-  const range = min !== undefined && max !== undefined ? `${money(min)} to ${money(max)}` : max !== undefined ? `Up to ${money(max)}` : min !== undefined ? `At least ${money(min)}` : "";
+  const range = min !== undefined && max !== undefined ? `${money(min)} tot ${money(max)}` : max !== undefined ? `Tot ${money(max)}` : min !== undefined ? `Minstens ${money(min)}` : "";
   const outOfRange = minor !== null && ((min !== undefined && minor < min) || (max !== undefined && minor > max));
   const belowMin = minor !== null && min !== undefined && minor < min;
-  const builtIn = touched && !focused && outOfRange ? belowMin ? `The minimum is ${money(min ?? 0)}` : `The maximum is ${money(max ?? 0)}` : undefined;
+  const builtIn = touched && !focused && outOfRange ? belowMin ? `Het minimum is ${money(min ?? 0)}` : `Het maximum is ${money(max ?? 0)}` : undefined;
   const message = error ?? builtIn;
   const invalid = !!message;
   const describedBy = [range ? rangeId : null, description ? hintId : null, message ? errorId : null].filter(Boolean).join(" ") || undefined;
@@ -494,7 +494,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
             <span className={styles.mirror} aria-hidden="true" data-empty={!draft || undefined}><Glyphs parts={parts} direction={direction} instant={instant} reduced={reduced} /></span>
             <input ref={inputRef} id={inputId} className={styles.input} type="text" role="spinbutton" inputMode={info.digits ? "decimal" : "numeric"} autoComplete="off" spellCheck={false}
               value={display} disabled={disabled} aria-invalid={invalid || undefined} aria-describedby={describedBy} aria-label={hideLabel ? label : undefined}
-              aria-valuenow={minor === null ? undefined : minor / pow10(info.digits)} aria-valuetext={minor === null ? "Empty" : money(minor)}
+              aria-valuenow={minor === null ? undefined : minor / pow10(info.digits)} aria-valuetext={minor === null ? "Leeg" : money(minor)}
               aria-valuemin={min === undefined ? undefined : min / pow10(info.digits)} aria-valuemax={max === undefined ? undefined : max / pow10(info.digits)}
               onChange={event => applyRaw(event.currentTarget.value, event.currentTarget.selectionStart ?? event.currentTarget.value.length)}
               onKeyDown={onKeyDown} onPaste={onPaste} onFocus={() => setFocused(true)}
@@ -539,7 +539,7 @@ export const MoneyInput = forwardRef<HTMLInputElement, MoneyInputProps>(function
           const add = amount * pow10(info.digits);
           const atMax = max !== undefined && (minor ?? 0) >= max;
           return <button key={amount} type="button" className={styles.chip} disabled={disabled} aria-disabled={atMax || undefined} aria-controls={inputId}
-            aria-label={`Add ${info.whole.format(amount)}`} onClick={() => nudge(add, "chip")}>+{info.whole.format(amount)}</button>;
+            aria-label={`${info.whole.format(amount)} bijtellen`} onClick={() => nudge(add, "chip")}>+{info.whole.format(amount)}</button>;
         })}
       </div>}
       {range && <span id={rangeId} className={styles.range} data-flash={limitFlash > 0 || undefined}>{range}</span>}

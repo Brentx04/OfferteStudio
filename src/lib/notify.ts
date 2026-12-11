@@ -21,6 +21,7 @@ export async function notifyAdmin(db: SupabaseClient, n: AdminNotification): Pro
     title: n.title,
     request_id: n.requestId ?? null,
     quote_id: n.quoteId ?? null,
+    body: n.body?.trim() || null,
   });
   if (error) console.error("[notify] insert failed", error.message);
 

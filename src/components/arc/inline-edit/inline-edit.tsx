@@ -248,12 +248,12 @@ export function InlineEdit({ value, onSave, label, validate, placeholder = "", m
     const run = ++saveRun.current;
     setShown(next);
     setPhase("saving");
-    setAnnouncement(`Saving ${label.toLowerCase()}`);
+    setAnnouncement(`${label} wordt opgeslagen`);
     Promise.resolve().then(() => onSave(next)).then(() => {
       if (run !== saveRun.current) return;
       setCommitted(next);
       setPhase("saved");
-      setAnnouncement(`${label} saved`);
+      setAnnouncement(`${label} opgeslagen`);
       later(() => setPhase(current => current === "saved" ? "idle" : current), 1800);
     }, () => {
       if (run !== saveRun.current) return;
@@ -300,11 +300,10 @@ export function InlineEdit({ value, onSave, label, validate, placeholder = "", m
     submit("blur");
   }
 
-  const noun = label.toLowerCase();
   const message = error
     ? { key: `error:${error}`, tone: "error" as const, node: <><CircleAlert className={styles.messageIcon} size={14} strokeWidth={2} aria-hidden="true" /><span>{error}</span></> }
     : failed && !editing
-      ? { key: `failed:${failed}`, tone: "failed" as const, node: <><CircleAlert className={styles.messageIcon} size={14} strokeWidth={2} aria-hidden="true" /><span>{`Couldn’t save “${failed}”, so the last saved ${noun} is back.`} <button type="button" className={styles.retry} onClick={retry}>Try again</button></span></> }
+      ? { key: `failed:${failed}`, tone: "failed" as const, node: <><CircleAlert className={styles.messageIcon} size={14} strokeWidth={2} aria-hidden="true" /><span>{`“${failed}” kon niet opgeslagen worden, de vorige waarde staat terug.`} <button type="button" className={styles.retry} onClick={retry}>Opnieuw proberen</button></span></> }
       : null;
   const slot = editing ? "edit" : phase;
   const describedBy = (hint: string) => [hint, message ? messageId : null].filter(Boolean).join(" ");
@@ -337,8 +336,8 @@ export function InlineEdit({ value, onSave, label, validate, placeholder = "", m
             <AnimatePresence initial={false}>
               <motion.span key={slot} className={styles.slotItem} initial={reduced ? fadeIn : iconIn} animate={rest} exit={reduced ? fadeOut : iconOut} transition={reduced ? { duration: motionTokens.duration.fast } : iconEnter}>
                 {slot === "edit" ? <span className={styles.actions}>
-                  <button type="button" className={styles.save} aria-label={`Save ${noun}`} onPointerDown={event => event.preventDefault()} onClick={() => submit("button")}><Check size={15} strokeWidth={2} aria-hidden="true" /></button>
-                  <button type="button" className={styles.cancel} aria-label="Cancel editing" onPointerDown={event => event.preventDefault()} onClick={cancel}><X size={15} strokeWidth={2} aria-hidden="true" /></button>
+                  <button type="button" className={styles.save} aria-label="Opslaan" onPointerDown={event => event.preventDefault()} onClick={() => submit("button")}><Check size={15} strokeWidth={2} aria-hidden="true" /></button>
+                  <button type="button" className={styles.cancel} aria-label="Annuleren" onPointerDown={event => event.preventDefault()} onClick={cancel}><X size={15} strokeWidth={2} aria-hidden="true" /></button>
                 </span>
                   : slot === "saving" ? <span className={styles.spinner} aria-hidden="true" />
                   : slot === "saved" ? <span className={styles.saved} aria-hidden="true"><DrawnCheck reduced={reduced} /></span>
@@ -351,8 +350,8 @@ export function InlineEdit({ value, onSave, label, validate, placeholder = "", m
       </motion.span>
     </Tag>
     <Reveal id={messageId} message={message} reduced={reduced} />
-    <span id={displayHintId} className={styles.srOnly}>Activate to edit.</span>
-    <span id={editHintId} className={styles.srOnly}>{multiline ? "Enter saves, Shift+Enter adds a line break, Escape cancels." : "Enter saves, Escape cancels."}</span>
+    <span id={displayHintId} className={styles.srOnly}>Klik om aan te passen.</span>
+    <span id={editHintId} className={styles.srOnly}>{multiline ? "Enter slaat op, Shift+Enter voegt een nieuwe regel toe, Escape annuleert." : "Enter slaat op, Escape annuleert."}</span>
     <span className={styles.srOnly} role="status">{announcement}</span>
   </div>;
 }

@@ -39,7 +39,7 @@ export default async function InboxPage() {
   const [notes, msgs] = await Promise.all([
     supabase
       .from("notifications")
-      .select(`id, type, title, read, created_at, request_id, quote_id, ${REQUEST}`)
+      .select(`id, type, title, body, read, created_at, request_id, quote_id, ${REQUEST}`)
       .order("created_at", { ascending: false })
       .limit(300)
       .overrideTypes<NotificationRow[]>(),
